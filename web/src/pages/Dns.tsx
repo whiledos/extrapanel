@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type Accepted } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
 import { Empty, ListSkeleton } from "../ui/host";
 
 interface Zone {
@@ -43,6 +43,7 @@ export function Dns() {
   const toast = useToast();
   const manage = can(me, "dns", "manage");
   const [zoneId, setZoneId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"zone" | "server" | "cloudflare" | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ["dns"], queryFn: () => api.get<Overview>("/dns") });
   const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
 
@@ -60,9 +61,21 @@ export function Dns() {
 
   return (
     <div>
-      <PageHeader title={t("nav.dns")} description={t("desc.dns")} />
+      <PageHeader
+        title={t("nav.dns")}
+        description={t("desc.dns")}
+        actions={
+          manage && (
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setDialog("cloudflare")}>Cloudflare</Button>
+              <Button onClick={() => setDialog("server")}>{t("dns.server")}</Button>
+              <Button variant="primary" onClick={() => setDialog("zone")}>+ {t("dns.add_zone")}</Button>
+            </div>
+          )
+        }
+      />
       {data && !data.installed && (
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-2 border-line-strong p-4">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border border-line-strong p-4">
           <p className="text-[13px]">{t("dns.not_installed")}</p>
           {manage && (
             <Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>
@@ -73,8 +86,7 @@ export function Dns() {
       )}
       {data?.installed && <p className="mb-6 text-[12px] text-muted">{t("dns.firewall_hint")}</p>}
 
-      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="space-y-10">
+      <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <Card title={t("dns.zones")}>
             {isLoading ? (
               <ListSkeleton />
@@ -102,20 +114,23 @@ export function Dns() {
               </ul>
             )}
           </Card>
-          {current && <Records zone={current} />}
-        </div>
-
-        <div className="space-y-10 lg:self-start">
-          {manage && <AddZone disabled={!data?.installed} />}
-          {data && manage && <ServerCard overview={data} />}
-          {data && manage && <CloudflareCard connected={data.cloudflare} />}
-        </div>
+          {current ? <Records zone={current} /> : <Card>{isLoading ? <ListSkeleton /> : <Empty>{t("dns.pick")}</Empty>}</Card>}
       </div>
+
+      <Dialog open={dialog === "zone"} onClose={() => setDialog(null)} title={t("dns.add_zone")}>
+        <AddZone bare disabled={!data?.installed} onDone={() => setDialog(null)} />
+      </Dialog>
+      <Dialog open={dialog === "server"} onClose={() => setDialog(null)} title={t("dns.server")}>
+        {data && <ServerCard bare overview={data} />}
+      </Dialog>
+      <Dialog open={dialog === "cloudflare"} onClose={() => setDialog(null)} title="Cloudflare">
+        {data && <CloudflareCard bare connected={data.cloudflare} />}
+      </Dialog>
     </div>
   );
 }
 
-function AddZone({ disabled }: { disabled: boolean }) {
+function AddZone({ disabled, bare, onDone }: { disabled: boolean; bare?: boolean; onDone?: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const [name, setName] = useState("");
@@ -125,6 +140,7 @@ function AddZone({ disabled }: { disabled: boolean }) {
     onSuccess: () => {
       setName("");
       setError(null);
+      onDone?.();
       void qc.invalidateQueries({ queryKey: ["dns"] });
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : t("err.generic")),
@@ -134,7 +150,7 @@ function AddZone({ disabled }: { disabled: boolean }) {
     create.mutate();
   }
   return (
-    <Card title={t("dns.add_zone")}>
+    <Card bare={bare} title={bare ? undefined : t("dns.add_zone")}>
       <form onSubmit={submit} className="space-y-4">
         <Field label={t("dns.zone_name")} hint={t("dns.zone_hint")} error={error}>
           {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" placeholder="example.com" required invalid={!!error} />}
@@ -148,7 +164,7 @@ function AddZone({ disabled }: { disabled: boolean }) {
 }
 
 /** The addresses new records point at, and the name servers new zones announce. */
-function ServerCard({ overview }: { overview: Overview }) {
+function ServerCard({ overview, bare }: { overview: Overview; bare?: boolean }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
@@ -178,7 +194,7 @@ function ServerCard({ overview }: { overview: Overview }) {
     onError: fail,
   });
   return (
-    <Card title={t("dns.server")} action={<Button size="sm" variant="ghost" loading={detect.isPending} onClick={() => detect.mutate()}>{t("dns.detect")}</Button>}>
+    <Card bare={bare} title={bare ? undefined : t("dns.server")} action={<Button size="sm" variant="ghost" loading={detect.isPending} onClick={() => detect.mutate()}>{t("dns.detect")}</Button>}>
       <div className="space-y-4">
         <Field label={t("dns.ipv4")}>{(id) => <Input id={id} value={v4} onChange={(e) => setV4(e.target.value)} className="font-mono" placeholder="203.0.113.7" />}</Field>
         <Field label={t("dns.ipv6")}>{(id) => <Input id={id} value={v6} onChange={(e) => setV6(e.target.value)} className="font-mono" placeholder="2001:db8::7" />}</Field>
@@ -339,7 +355,7 @@ function Records({ zone }: { zone: Zone }) {
 }
 
 /** Connects a Cloudflare account and brings its zones under the panel's DNS section. */
-function CloudflareCard({ connected }: { connected: boolean }) {
+function CloudflareCard({ connected, bare }: { connected: boolean; bare?: boolean }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
@@ -359,7 +375,7 @@ function CloudflareCard({ connected }: { connected: boolean }) {
   const importZone = useMutation({ mutationFn: (id: string) => api.post("/dns/cloudflare/zones", { id }), onSuccess: refresh, onError: fail });
 
   return (
-    <Card title="Cloudflare" action={connected && <Badge tone="ok">{t("dns.connected")}</Badge>}>
+    <Card bare={bare} title={bare ? undefined : "Cloudflare"} action={connected && <Badge tone="ok">{t("dns.connected")}</Badge>}>
       {connected ? (
         <div className="space-y-3">
           {(zones.data ?? []).filter((z) => !z.imported).map((z) => (

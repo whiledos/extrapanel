@@ -44,7 +44,7 @@ function TrayJob({ job, onDismiss }: { job: Job; onDismiss: () => void }) {
   const pct = job.state === "succeeded" ? 100 : steps.length ? (done / steps.length) * 100 : 0;
 
   return (
-    <div className="xp-rise rounded-lg border-2 border-line-strong bg-raised p-3">
+    <div className="xp-rise rounded-lg border border-line-strong bg-raised p-3">
       <div className="flex items-start justify-between gap-2">
         <Link to={`/tasks/${job.id}`} className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

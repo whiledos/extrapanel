@@ -48,7 +48,7 @@ export function Cron() {
       {isLoading ? (
         <ListSkeleton />
       ) : (
-        <div className="border-t-2 border-line-strong pt-3">
+        <div className="border-t border-line pt-3">
           {rows.length === 0 && <Empty>{t("cron.empty")}</Empty>}
           <datalist id="cron-presets">
             {PRESETS.map((p) => (

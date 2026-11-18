@@ -74,7 +74,7 @@ export function SiteNew() {
           {isLoading ? (
             <Skeleton className="h-40" />
           ) : (
-            <div className="space-y-7 border-t-2 border-line-strong pt-4">
+            <div className="space-y-7 border-t border-line pt-4">
               {groups.map(([cat, items]) => (
                 <div key={cat}>
                   <h3 className="xp-label mb-1">{t(`cat.${cat}` as TKey)}</h3>

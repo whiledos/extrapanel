@@ -4,7 +4,7 @@ import { api, ApiError } from "../lib/api";
 import { formatTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
 import { Empty, ListSkeleton, SecretBanner, useSites } from "../ui/host";
 
 interface DatabaseRow {
@@ -28,6 +28,7 @@ export function Databases() {
   const [siteId, setSiteId] = useState("");
   const [secret, setSecret] = useState<{ label: string; value: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const write = can(me, "databases", "write");
 
   const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
@@ -37,6 +38,7 @@ export function Databases() {
       setSecret({ label: t("db.password_once", { name: r.database.name }), value: r.password });
       setName("");
       setError(null);
+      setCreating(false);
       void qc.invalidateQueries({ queryKey: ["databases"] });
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : t("err.generic")),
@@ -60,10 +62,14 @@ export function Databases() {
 
   return (
     <div>
-      <PageHeader title={t("nav.databases")} description={t("db.desc")} />
+      <PageHeader
+        title={t("nav.databases")}
+        description={t("db.desc")}
+        actions={write && <Button variant="primary" onClick={() => setCreating(true)}>+ {t("db.create")}</Button>}
+      />
       {secret && <SecretBanner label={secret.label} secret={secret.value} onClose={() => setSecret(null)} />}
 
-      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div>
         <Card title={t("nav.databases")}>
           {isLoading ? (
             <ListSkeleton />
@@ -101,8 +107,7 @@ export function Databases() {
           )}
         </Card>
 
-        {write && (
-          <Card title={t("db.create")} className="lg:self-start">
+        <Dialog open={creating} onClose={() => setCreating(false)} title={t("db.create")}>
             <form onSubmit={submit} className="space-y-4">
               <Field label={t("db.engine")}>
                 {(id) => (
@@ -132,8 +137,7 @@ export function Databases() {
               </Button>
               <p className="text-[12px] text-muted">{t("db.need_engine")}</p>
             </form>
-          </Card>
-        )}
+        </Dialog>
       </div>
     </div>
   );

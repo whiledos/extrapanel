@@ -31,13 +31,13 @@ export function Sites() {
         }
       />
       {isLoading ? (
-        <div className="space-y-2 border-t-2 border-line-strong pt-2">
+        <div className="space-y-2 border-t border-line pt-2">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-16" />
           ))}
         </div>
       ) : !data || data.length === 0 ? (
-        <div className="border-t-2 border-line-strong py-16">
+        <div className="border-t border-line py-16">
           <h2 className="text-3xl font-semibold tracking-[-0.03em]">{t("sites.empty")}</h2>
           <p className="mt-2 max-w-md text-[14px] text-muted">{t("sites.empty_hint")}</p>
           {add && (
@@ -47,7 +47,7 @@ export function Sites() {
           )}
         </div>
       ) : (
-        <ul className="divide-y divide-line border-y-2 border-line-strong">
+        <ul className="divide-y divide-line border-y border-line">
           {data.map((s) => (
             <li key={s.site.id}>
               <Link to={`/sites/${s.site.id}`} className="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 py-4 hover:bg-hover sm:px-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">

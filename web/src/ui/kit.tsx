@@ -1,6 +1,7 @@
 // ExtraPanel design system: small, dense, keyboard-friendly primitives.
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import clsx from "clsx";
+import { createPortal } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
 // ---- Button -----------------------------------------------------------------
@@ -18,11 +19,11 @@ export function Button({ variant = "secondary", size = "md", loading, disabled, 
       disabled={disabled || loading}
       className={clsx(
         // the ::after extends the hit area to ~40px without changing the visible size
-        "relative inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium after:absolute after:-inset-1 after:content-['']",
+        "relative inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border font-medium after:absolute after:-inset-1 after:content-['']",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]",
-        variant === "primary" && "border-accent bg-accent font-semibold text-accent-fg hover:brightness-95",
-        variant === "secondary" && "border-line-strong bg-transparent text-fg hover:bg-hover",
+        size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-4 text-[14px]",
+        variant === "primary" && "border-accent bg-accent font-semibold text-accent-fg shadow-sm hover:brightness-110",
+        variant === "secondary" && "border-line-strong bg-raised text-fg hover:border-muted/50 hover:bg-hover",
         variant === "ghost" && "border-transparent bg-transparent text-muted hover:bg-hover hover:text-fg",
         variant === "danger" && "border-danger bg-danger font-semibold text-danger-fg hover:brightness-95",
         className,
@@ -72,9 +73,9 @@ export function Input({ className, invalid, ...rest }: InputHTMLAttributes<HTMLI
     <input
       spellCheck={false}
       className={clsx(
-        "h-8 w-full rounded-md border bg-raised px-2.5 text-[13px] text-fg",
-        "focus:border-fg focus:outline-none focus:ring-2 focus:ring-accent",
-        invalid ? "border-danger" : "border-line",
+        "h-9 w-full rounded-lg border bg-raised px-3 text-[14px] text-fg",
+        "focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40",
+        invalid ? "border-danger" : "border-line-strong",
         className,
       )}
       {...rest}
@@ -122,42 +123,73 @@ export function ChoiceCard({ selected, title, description, onClick }: { selected
 
 // ---- Surfaces ---------------------------------------------------------------------
 
-/** A section: heavy top rule, heading, content. No box. `bare` is kept for callers that share a frame. */
-export function Card({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; bare?: boolean }) {
+/** A card: a surface one step above the page, a hairline border, a heading row. `bare` drops the frame (for use inside a dialog). */
+export function Card({ title, action, children, className, bare }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; bare?: boolean }) {
   return (
-    <section className={clsx("border-t-2 border-line-strong", className)}>
+    <section className={clsx(!bare && "xp-card rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow)]", className)}>
       {(title || action) && (
-        <header className="flex min-h-11 items-center justify-between gap-3 py-2">
-          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+        <header className="mb-3 flex min-h-8 items-center justify-between gap-3">
+          <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
           {action}
         </header>
       )}
-      <div className={clsx(!title && !action && "pt-3", "pb-2")}>{children}</div>
+      <div>{children}</div>
     </section>
+  );
+}
+
+/** A window over the page for a short task (creating something). Esc and a click outside close it. */
+export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  // in a portal: a page that is fading in has a transform, which would make "fixed" mean "fixed inside the page"
+  return createPortal(
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="xp-fade fixed inset-0 bg-black/55 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className={clsx("xp-pop relative my-auto w-full rounded-2xl border border-line-strong bg-surface p-6 shadow-2xl", wide ? "max-w-2xl" : "max-w-md")}>
+        <header className="mb-5 flex items-center justify-between gap-3">
+          <h2 className="text-[18px] font-semibold tracking-tight">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-lg text-muted hover:bg-hover hover:text-fg">
+            <X className="size-5" />
+          </button>
+        </header>
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
 type Tone = "neutral" | "ok" | "warn" | "danger" | "accent";
 
-/** Status block: flat and solid, like a cell on a departures board. Colour and word both carry the state. */
+/** Status pill: a tinted background with coloured text; the word carries the state as well as the colour. */
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide",
-        tone === "neutral" && "border border-line-strong/40 text-muted",
-        tone === "ok" && "bg-ok text-ok-fg",
-        tone === "warn" && "bg-warn text-warn-fg",
-        tone === "danger" && "bg-danger text-danger-fg",
-        tone === "accent" && "bg-accent text-accent-fg",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold leading-4",
+        tone === "neutral" && "bg-hover text-muted",
+        tone === "ok" && "bg-ok/15 text-ok",
+        tone === "warn" && "bg-warn/15 text-warn",
+        tone === "danger" && "bg-danger/15 text-danger",
+        tone === "accent" && "bg-accent/20 text-accent-ink",
         className,
       )}
     >
       {children}
     </span>
   );
-}
-export function Dot({ tone }: { tone: Tone }) {
+}export function Dot({ tone }: { tone: Tone }) {
   return (
     <span
       className={clsx(
@@ -179,9 +211,9 @@ export function Skeleton({ className }: { className?: string }) {
 export function Progress({ value, tone }: { value: number; tone?: Tone }) {
   const t: Tone = tone ?? (value >= 90 ? "danger" : value >= 75 ? "warn" : "accent");
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-2 w-full overflow-hidden rounded-full bg-hover" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
       <div
-        className={clsx("h-full rounded-full transition-[width] duration-300", t === "danger" && "bg-danger", t === "warn" && "bg-warn", t === "accent" && "bg-fg", t === "ok" && "bg-ok", t === "neutral" && "bg-muted")}
+        className={clsx("h-full rounded-full transition-[width] duration-700", t === "danger" && "bg-danger", t === "warn" && "bg-warn", t === "accent" && "bg-accent", t === "ok" && "bg-ok", t === "neutral" && "bg-muted")}
         style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
       />
     </div>
@@ -201,8 +233,8 @@ export function Spark({ data, max, className }: { data: number[]; max?: number; 
   const lastX = (last * step).toFixed(1);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={clsx("h-8 w-full text-fg", className)} preserveAspectRatio="none" aria-hidden>
-      <polygon points={`0,${H} ${line} ${lastX},${H}`} fill="var(--accent)" opacity="0.55" />
-      <polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      <polygon points={`0,${H} ${line} ${lastX},${H}`} fill="var(--accent)" opacity="0.18" />
+      <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -227,10 +259,10 @@ export function Stat({ label, children }: { label: string; children: ReactNode }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-[clamp(1.75rem,3.2vw,2.5rem)] font-semibold leading-none tracking-[-0.035em]">{title}</h1>
-        {description && <p className="mt-2 max-w-2xl text-[14px] text-muted">{description}</p>}
+        <h1 className="text-[clamp(1.5rem,1.9vw,1.9rem)] font-semibold leading-tight tracking-[-0.025em]">{title}</h1>
+        {description && <p className="mt-1.5 max-w-3xl text-[14px] text-muted">{description}</p>}
       </div>
       {actions}
     </div>

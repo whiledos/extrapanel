@@ -24,7 +24,7 @@ export function AuthFrame({ title, children, wide }: { title: string; children: 
         </select>
       </div>
       <div className={wide ? "w-full max-w-xl" : "w-full max-w-sm"}>
-        <div className="xp-rise overflow-hidden rounded-lg border-2 border-line-strong bg-surface">
+        <div className="xp-rise overflow-hidden rounded-lg border border-line-strong bg-surface">
           <div className="flex items-center gap-2.5 bg-fg px-6 py-3 text-bg">
             <Mark />
             <span className="text-base font-semibold tracking-tight">{brand.name}</span>

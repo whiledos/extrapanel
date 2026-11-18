@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Field, Input, PageHeader, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, PageHeader, useToast } from "../ui/kit";
 import { Empty, ListSkeleton, SiteSelect, useSiteChoice } from "../ui/host";
 
 interface Firewall {
@@ -28,6 +28,7 @@ export function Security() {
   const [port, setPort] = useState("");
   const [proto, setProto] = useState<"tcp" | "udp">("tcp");
   const [from, setFrom] = useState("");
+  const [adding, setAdding] = useState(false);
 
   const done = (r: Firewall) => qc.setQueryData(["firewall"], r);
   const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
@@ -38,6 +39,7 @@ export function Security() {
       done(r);
       setPort("");
       setFrom("");
+      setAdding(false);
     },
     onError: fail,
   });
@@ -67,15 +69,16 @@ export function Security() {
           ))
         }
       />
-      <div className="mb-12 grid gap-x-14 gap-y-10 lg:grid-cols-2">
+      <div className="mb-5 grid gap-5 lg:grid-cols-2">
         <Audit />
         <Fail2ban manage={manage} />
       </div>
-      <div className="mb-12">
+      <div className="mb-5">
         <MalwareScan manage={manage} />
       </div>
-      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div>
         <Card
+          action={manage && <Button variant="primary" size="sm" onClick={() => setAdding(true)}>+ {t("fw.add")}</Button>}
           title={
             <span className="flex items-center gap-2">
               {t("fw.title")}
@@ -111,8 +114,7 @@ export function Security() {
           {data && !data.active && manage && <p className="mt-4 text-[12px] text-muted">{t("fw.enable_hint")}</p>}
         </Card>
 
-        {manage && (
-          <Card title={t("fw.add")} className="lg:self-start">
+        <Dialog open={adding} onClose={() => setAdding(false)} title={t("fw.add")}>
             <form onSubmit={submit} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <Field label={t("fw.action")}>
@@ -142,8 +144,7 @@ export function Security() {
                 {t("fw.add")}
               </Button>
             </form>
-          </Card>
-        )}
+        </Dialog>
       </div>
     </div>
   );

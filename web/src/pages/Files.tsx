@@ -94,7 +94,7 @@ export function Files() {
           onChange={(e) => setEditing({ ...editing, text: e.target.value })}
           spellCheck={false}
           aria-label={editing.path}
-          className="h-[60vh] w-full resize-y border-2 border-line-strong bg-surface p-4 font-mono text-[13px] leading-5 focus:outline-none focus:ring-2 focus:ring-accent"
+          className="h-[60vh] w-full resize-y border border-line-strong bg-surface p-4 font-mono text-[13px] leading-5 focus:outline-none focus:ring-2 focus:ring-accent"
         />
         <div className="mt-4 flex gap-2">
           {write && (
@@ -161,7 +161,7 @@ export function Files() {
       ) : !listing.data || listing.data.entries.length === 0 ? (
         <Empty>{t("fs.empty")}</Empty>
       ) : (
-        <ul className="divide-y divide-line border-y-2 border-line-strong">
+        <ul className="divide-y divide-line border-y border-line">
           {listing.data.entries.map((e) => (
             <li key={e.name} className="flex items-center gap-3 py-2 hover:bg-hover sm:px-2">
               {e.kind === "dir" ? <Folder className="size-4 shrink-0" /> : <FileIcon className="size-4 shrink-0 text-muted" />}

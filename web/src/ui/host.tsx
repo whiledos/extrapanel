@@ -43,7 +43,7 @@ export function SecretBanner({ label, secret, onClose }: { label: string; secret
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="mb-6 border-2 border-line-strong bg-accent p-4 text-accent-fg" role="status">
+    <div className="mb-6 border border-line-strong bg-accent p-4 text-accent-fg" role="status">
       <p className="text-[13px] font-semibold">{label}</p>
       <div className="mt-2 flex items-center gap-2">
         <code className="min-w-0 flex-1 truncate bg-bg px-2 py-1.5 font-mono text-[13px] text-fg">{secret}</code>

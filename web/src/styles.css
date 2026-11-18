@@ -20,56 +20,56 @@
 }
 
 /*
-  Dispatch board. Black and white with one signal blue (#78abdd), flat solid status blocks
-  (a departures board, not a dashboard of cards). Light is primary; dark is the same board at night.
+  Calm layered surfaces: a page colour, a card colour one step lighter, clear hairline borders.
+  One blue accent; green, amber and red only mean status.
 */
 :root,
 :root[data-theme="light"] {
-  --bg: #ffffff;
-  --surface: #f6f7f8;
+  --bg: #f3f5f8;
+  --surface: #ffffff;
   --raised: #ffffff;
-  --line: #e1e4e8;
-  --line-strong: #000000;
-  --fg: #000000;
-  --muted: #565b63;
-  --accent: #78abdd;
-  --accent-fg: #000000;
-  /* the accent darkened enough to read as text on white */
-  --accent-ink: #1c5a95;
-  --ok: #12a36a;
+  --line: #dbe1e9;
+  --line-strong: #c0c9d5;
+  --fg: #0f1722;
+  --muted: #5d6877;
+  --accent: #5b9bd8;
+  --accent-fg: #06121f;
+  --accent-ink: #1d5d9c;
+  --ok: #14925f;
   --ok-fg: #04170e;
-  --warn: #f2a900;
+  --warn: #b97800;
   --warn-fg: #1c1300;
-  --danger: #e5391b;
+  --danger: #d6361c;
   --danger-fg: #ffffff;
-  --hover: rgb(0 0 0 / 0.05);
+  --hover: rgb(15 23 34 / 0.05);
+  --shadow: 0 1px 2px rgb(15 23 34 / 0.05), 0 4px 16px -6px rgb(15 23 34 / 0.08);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #15171a;
-  --surface: #1b1e22;
-  --raised: #23272c;
-  --line: #34393f;
-  --line-strong: #ffffff;
-  --fg: #ffffff;
-  --muted: #a3a9b1;
-  --accent: #78abdd;
-  --accent-fg: #000000;
-  --accent-ink: #78abdd;
-  --ok: #2ed88f;
+  --bg: #0d1015;
+  --surface: #141920;
+  --raised: #1a202a;
+  --line: #29323f;
+  --line-strong: #3a4657;
+  --fg: #e9eef5;
+  --muted: #8e99a9;
+  --accent: #6fa8e0;
+  --accent-fg: #06121f;
+  --accent-ink: #8dbcea;
+  --ok: #3ddc97;
   --ok-fg: #04170e;
-  --warn: #ffbb1f;
+  --warn: #ffc24d;
   --warn-fg: #1c1300;
-  --danger: #ff5a3d;
+  --danger: #ff6b5b;
   --danger-fg: #1d0600;
-  --hover: rgb(255 255 255 / 0.07);
+  --hover: rgb(255 255 255 / 0.06);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -10px rgb(0 0 0 / 0.5);
   color-scheme: dark;
-}
-@theme {
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
+}@theme {
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 }
 @theme inline {
   --color-bg: var(--bg);
@@ -98,10 +98,13 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(1100px 520px at 18% -8%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
@@ -138,6 +141,26 @@ a {
 button:not(:disabled):active {
   transform: scale(0.97);
 }
+/* Everything that can be clicked says so (Tailwind's reset makes buttons look like plain text). */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"],
+[role="radio"],
+a[href],
+summary,
+select:not(:disabled),
+label[for],
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="color"]:not(:disabled),
+input[type="range"]:not(:disabled) {
+  cursor: pointer;
+}
+button:disabled,
+select:disabled,
+input:disabled {
+  cursor: not-allowed;
+}
 button,
 a,
 select,
@@ -170,7 +193,7 @@ svg.lucide {
 
 /* Big figures on the overview. */
 .xp-figure {
-  font-size: clamp(2.5rem, 5vw, 3.75rem);
+  font-size: clamp(2rem, 2.4vw, 2.6rem);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -195,12 +218,38 @@ svg.lucide {
   animation: xp-shimmer 1.4s linear infinite;
 }
 @keyframes xp-rise {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
 .xp-rise {
-  animation: xp-rise 180ms var(--ease-out) both;
+  animation: xp-rise 320ms var(--ease-out) both;
 }
+/* A page fades in section by section when you open it. */
+.xp-page > * {
+  animation: xp-rise 420ms var(--ease-out) both;
+}
+.xp-page > *:nth-child(2) { animation-delay: 50ms; }
+.xp-page > *:nth-child(3) { animation-delay: 100ms; }
+.xp-page > *:nth-child(4) { animation-delay: 150ms; }
+.xp-page > *:nth-child(n + 5) { animation-delay: 200ms; }
+.xp-card {
+  transition: border-color 160ms var(--ease-out);
+}
+.xp-card:hover {
+  border-color: var(--line-strong);
+}
+@keyframes xp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes xp-pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.xp-fade { animation: xp-fade 180ms ease-out both; }
+.xp-pop { animation: xp-pop 240ms var(--ease-out) both; }
+.xp-noscroll { scrollbar-width: none; }
+.xp-noscroll::-webkit-scrollbar { display: none; }
 @keyframes xp-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
@@ -209,6 +258,6 @@ svg.lucide {
   animation: xp-pulse 1.2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .xp-skeleton, .xp-rise, .xp-pulse { animation: none; }
+  .xp-skeleton, .xp-rise, .xp-pulse, .xp-page > *, .xp-fade, .xp-pop { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }

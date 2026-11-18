@@ -63,14 +63,14 @@ export function Docker() {
       ) : (
         <>
           {!data?.available && (
-            <div className="mb-8 border-2 border-line-strong p-4 text-[14px]">
+            <div className="mb-8 border border-line-strong p-4 text-[14px]">
               {t("dk.missing")}{" "}
               <Link to="/settings?tab=software" className="font-semibold underline underline-offset-4">
                 {t("settings.software")}
               </Link>
             </div>
           )}
-          <ul className="divide-y divide-line border-y-2 border-line-strong">
+          <ul className="divide-y divide-line border-y border-line">
             {(data?.apps ?? []).map((a) => (
               <li key={a.id} className="py-4 sm:px-2">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

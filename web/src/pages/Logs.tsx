@@ -42,7 +42,7 @@ export function Logs() {
     <div>
       <PageHeader title={t("nav.logs")} description={t("logs.desc")} />
       {answer && (
-        <div className="mb-6 border-2 border-line-strong p-4" role="status">
+        <div className="mb-6 border border-line-strong p-4" role="status">
           <div className="mb-1 flex items-center justify-between gap-3">
             <h2 className="text-[13px] font-semibold">{t("ai.answer")}</h2>
             <button type="button" className="text-[12px] text-muted hover:text-fg" onClick={() => setAnswer(null)}>
@@ -95,7 +95,7 @@ export function Logs() {
       ) : log.error ? (
         <p className="text-[14px] text-danger">{log.error instanceof ApiError ? log.error.message : t("err.generic")}</p>
       ) : (
-        <pre className="max-h-[70vh] min-h-48 overflow-auto border-2 border-line-strong bg-surface p-4 font-mono text-[12px] leading-5">
+        <pre className="max-h-[70vh] min-h-48 overflow-auto border border-line-strong bg-surface p-4 font-mono text-[12px] leading-5">
           {log.data?.text.trim() ? log.data.text : t("logs.empty")}
         </pre>
       )}
@@ -130,7 +130,7 @@ function Traffic({ siteId }: { siteId: string }) {
     [t("traffic.errors"), data.errors],
   ];
   return (
-    <section className="mb-8 border-t-2 border-line-strong pt-4">
+    <section className="mb-8 border-t border-line pt-4">
       <h2 className="mb-3 text-[15px] font-semibold tracking-tight">{t("traffic.title")}</h2>
       <dl className="mb-5 flex flex-wrap gap-x-10 gap-y-3">
         <div>

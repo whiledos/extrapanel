@@ -13,7 +13,7 @@ export function Ledger() {
   const jobs = data ?? [];
 
   return (
-    <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-80 shrink-0 flex-col overflow-y-auto border-l border-line px-5 py-8 xl:flex" aria-label={t("ledger.title")}>
+    <aside className="sticky top-28 hidden h-[calc(100vh-7rem)] w-80 shrink-0 flex-col overflow-y-auto border-l border-line px-5 py-8 xl:flex" aria-label={t("ledger.title")}>
       <div className="mb-4 flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold tracking-tight">{t("ledger.title")}</h2>
         <Link to="/tasks" className="text-[12px] font-medium text-muted underline-offset-4 hover:text-fg hover:underline">

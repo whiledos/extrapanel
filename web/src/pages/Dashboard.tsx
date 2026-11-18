@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlayCircle } from "lucide-react";
 import clsx from "clsx";
+import { Link } from "react-router";
+import { SiteStatusBadge, httpsBadge } from "../ui/site";
 import { api, type SiteView, type SystemInfo } from "../lib/api";
 import { formatBytes, formatDuration, formatRate, percent } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -56,7 +58,7 @@ export function Dashboard() {
         }
       />
 
-      <section className="grid gap-x-10 gap-y-9 border-t-2 border-line-strong pt-6 sm:grid-cols-2 xl:grid-cols-4" aria-label="Live load">
+      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Live load">
         <Reading label={t("dash.cpu")} value={ready ? `${m.cpu_percent.toFixed(0)}%` : null} note={ready ? t("dash.cores", { n: m.cpu_count }) : ""}>
           <Spark data={live.history.cpu} max={100} />
         </Reading>
@@ -75,7 +77,34 @@ export function Dashboard() {
         </Reading>
       </section>
 
-      <div className="mt-12 grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="mt-5 grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+        <Card title={t("nav.sites")} action={<Link to="/sites" className="text-[13px] font-medium text-muted underline-offset-4 hover:text-fg hover:underline">{t("ledger.all")}</Link>}>
+          {sites.isLoading ? (
+            <Skeleton className="h-24" />
+          ) : !sites.data || sites.data.length === 0 ? (
+            <div>
+              <p className="text-[14px] text-muted">{t("sites.empty_hint")}</p>
+              {can(me, "sites", "write") && (
+                <Link to="/sites/new" className="mt-3 inline-block">
+                  <Button variant="primary">{t("sites.new")}</Button>
+                </Link>
+              )}
+            </div>
+          ) : (
+            <ul className="divide-y divide-line">
+              {sites.data.slice(0, 8).map((s) => (
+                <li key={s.site.id}>
+                  <Link to={`/sites/${s.site.id}`} className="flex items-center gap-3 py-2.5 hover:bg-hover">
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{s.site.domains.primary}</span>
+                    {httpsBadge(s, t)}
+                    <SiteStatusBadge status={s.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
         <Card title={t("dash.services")}>
           {services.isLoading ? (
             <Skeleton className="h-24" />
@@ -117,7 +146,7 @@ export function Dashboard() {
         </Card>
       </div>
 
-      <dl className="mt-12 flex flex-wrap gap-x-10 gap-y-3 border-t border-line pt-5 text-[13px]">
+      <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3 rounded-xl border border-line bg-surface px-5 py-4 text-[13px]">
         {[
           [t("dash.kernel"), host?.kernel],
           [t("dash.arch"), host?.arch],
@@ -144,7 +173,7 @@ export function Dashboard() {
 
 function Reading({ label, value, note, small, children }: { label: string; value: string | null; note: string; small?: boolean; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="xp-card min-w-0 rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow)]">
       <div className="xp-label">{label}</div>
       {value === null ? <Skeleton className="mt-2 h-14 w-32" /> : <div className={clsx("xp-figure mt-2 truncate", small && "!text-[clamp(1.75rem,3vw,2.5rem)] !leading-[1.4]")}>{value}</div>}
       <div className="mt-1 h-5 truncate text-[12px] text-muted tabular-nums">{note}</div>

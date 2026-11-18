@@ -32,16 +32,16 @@ export function Ssl() {
       {isLoading ? (
         <Skeleton className="h-48" />
       ) : !data || data.length === 0 ? (
-        <p className="border-t-2 border-line-strong py-10 text-[14px] text-muted">{t("ssl.empty")}</p>
+        <p className="border-t border-line py-10 text-[14px] text-muted">{t("ssl.empty")}</p>
       ) : (
         <>
-          <dl className="mb-6 grid grid-cols-3 gap-4 border-t-2 border-line-strong pt-4">
+          <dl className="mb-6 grid grid-cols-3 gap-4 border-t border-line pt-4">
             <Figure label={t("ssl.total")} value={secured.length} />
             <Figure label={t("ssl.soon", { n: SOON })} value={soon} tone={soon > 0 ? "warn" : undefined} />
             <Figure label={t("ssl.plain")} value={plain.length} />
           </dl>
 
-          <ul className="divide-y divide-line border-y-2 border-line-strong">
+          <ul className="divide-y divide-line border-y border-line">
             {secured.map(({ view, left }) => {
               const cert = view.cert?.info;
               return (

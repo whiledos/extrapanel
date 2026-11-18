@@ -182,7 +182,7 @@ export function Monitoring() {
 function Chart({ title, value, children }: { title: string; value: string; children: React.ReactNode }) {
   return (
     <section>
-      <div className="mb-2 flex items-baseline justify-between border-t-2 border-line-strong pt-2">
+      <div className="mb-2 flex items-baseline justify-between border-t border-line pt-2">
         <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
         <span className="text-[22px] font-semibold tabular-nums tracking-[-0.03em]">{value}</span>
       </div>
