@@ -305,16 +305,7 @@ impl AgentHandler {
                 }
             }
             Component::Certbot => {
-                let hook = format!(
-                    "#!/bin/sh\n# Managed by ExtraPanel: copy renewed certificates next to the site's TLS files and reload the web server.\n\
-                     set -e\nslug=$(basename \"$RENEWED_LINEAGE\")\ndest=\"{ssl}/$slug\"\n[ -d \"$dest\" ] || exit 0\n\
-                     install -m 0644 \"$RENEWED_LINEAGE/fullchain.pem\" \"$dest/fullchain.pem\"\n\
-                     install -m 0600 \"$RENEWED_LINEAGE/privkey.pem\" \"$dest/privkey.pem\"\n\
-                     systemctl reload nginx 2>/dev/null || true\nsystemctl reload apache2 2>/dev/null || true\n\
-                     systemctl reload caddy 2>/dev/null || true\nsystemctl restart lshttpd 2>/dev/null || true\n",
-                    ssl = self.layout.ssl_root.display()
-                );
-                write_atomic(&root.join("etc/letsencrypt/renewal-hooks/deploy/extrapanel.sh"), hook.as_bytes(), 0o755)?;
+                self.write_renewal_hook()?;
                 self.run_ok(Command::new("systemctl", &["enable", "--now", "certbot.timer"])).await.ok();
             }
             Component::Php(v) => {
@@ -386,6 +377,22 @@ impl AgentHandler {
 
     // ---- certificates ---------------------------------------------------------------
 
+    /// certbot renews on its own timer; this hook copies each renewed certificate next to the site's TLS
+    /// files and reloads the web server. It is written whenever a certificate is requested, not only when
+    /// the panel installs certbot, so a certbot that was already on the server renews just as well.
+    fn write_renewal_hook(&self) -> Result<()> {
+        let hook = format!(
+            "#!/bin/sh\n# Managed by ExtraPanel: copy renewed certificates next to the site's TLS files and reload the web server.\n\
+             set -e\nslug=$(basename \"$RENEWED_LINEAGE\")\ndest=\"{ssl}/$slug\"\n[ -d \"$dest\" ] || exit 0\n\
+             install -m 0644 \"$RENEWED_LINEAGE/fullchain.pem\" \"$dest/fullchain.pem\"\n\
+             install -m 0600 \"$RENEWED_LINEAGE/privkey.pem\" \"$dest/privkey.pem\"\n\
+             systemctl reload nginx 2>/dev/null || true\nsystemctl reload apache2 2>/dev/null || true\n\
+             systemctl reload caddy 2>/dev/null || true\nsystemctl restart lshttpd 2>/dev/null || true\n",
+            ssl = self.layout.ssl_root.display()
+        );
+        write_atomic(&system_root(self).join("etc/letsencrypt/renewal-hooks/deploy/extrapanel.sh"), hook.as_bytes(), 0o755)
+    }
+
     pub(crate) async fn cert(&self, req: CertRequest) -> Result<CertResponse> {
         let slug = match &req {
             CertRequest::Issue { slug, .. } | CertRequest::Renew { slug } => slug.clone(),
@@ -405,6 +412,19 @@ impl AgentHandler {
                     return Err(Error::invalid("a valid contact email is required"));
                 }
                 std::fs::create_dir_all(self.layout.acme_root.join(".well-known/acme-challenge"))?;
+                self.write_renewal_hook()?;
+                // the web server runs as another user and must be able to walk down to the challenge
+                // directory; the state directory is 0750, so it gets execute (not read) for others
+                #[cfg(unix)]
+                if let Some(parent) = self.layout.acme_root.parent() {
+                    use std::os::unix::fs::PermissionsExt;
+                    if let Ok(meta) = std::fs::metadata(parent) {
+                        let mode = meta.permissions().mode();
+                        if mode & 0o001 == 0 {
+                            let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(mode | 0o001));
+                        }
+                    }
+                }
                 let wildcards = dns_cloudflare_token.is_some();
                 match &dns_cloudflare_token {
                     Some(token) => {

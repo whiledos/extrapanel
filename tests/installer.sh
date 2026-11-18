@@ -64,8 +64,8 @@ cp -r out unlisted; grep -v amd64 unlisted/SHA256SUMS > s.tmp; mv s.tmp unlisted
 openssl pkeyutl -sign -inkey "$T/rel.key" -rawin -in unlisted/SHA256SUMS -out unlisted/SHA256SUMS.sig
 expect_fail "tarball absent from the signed list is refused" "not listed" $INSTALL "$T/unlisted"
 
-echo "== embedded-key guard and input validation =="
-expect_fail "placeholder public key refuses to run" "no release public key" bash "$REPO/scripts/install.sh" --dry-run --yes --local-dir "$T/out"
+echo "== embedded key and input validation =="
+expect_fail "a release signed with a test key is refused by the embedded key" "SIGNATURE CHECK FAILED" bash "$REPO/scripts/install.sh" --dry-run --yes --local-dir "$T/out"
 expect_fail "bad port" "invalid port" bash "$REPO/scripts/install.sh" --dry-run --port 99999999
 expect_fail "bad version" "invalid version" bash "$REPO/scripts/install.sh" --dry-run --version '1.0;rm'
 expect_fail "bad host" "invalid host" bash "$REPO/scripts/install.sh" --dry-run --host 'a b;c'

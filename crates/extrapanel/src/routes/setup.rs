@@ -171,7 +171,7 @@ async fn complete(
         .await;
 
     let dto = super::auth::me_dto(&state, &user, Role::Owner).await?;
-    Ok((StatusCode::CREATED, [(header::SET_COOKIE, session_cookie(&session, state.secure_cookies()))], Json(dto)).into_response())
+    Ok((StatusCode::CREATED, [(header::SET_COOKIE, session_cookie(&session, state.secure_cookies(&headers)))], Json(dto)).into_response())
 }
 
 pub(super) fn valid_username(name: &str) -> Result<(), Error> {

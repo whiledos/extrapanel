@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, RotateCw, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useBranding } from "../lib/brand";
-import { api, ApiError, type ApiTokenRow, type Level, type ServiceRow } from "../lib/api";
+import { api, ApiError, type Accepted, type ApiTokenRow, type Level, type PanelDomain, type ServiceRow } from "../lib/api";
 import { formatTime } from "../lib/format";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
@@ -298,6 +298,79 @@ export function BrandingCard() {
     </Card>
   );
 }
+/** The panel's own domain: a proxy site in front of the panel plus a Let's Encrypt certificate that renews itself. */
+export function PanelDomainCard() {
+  const { t, locale } = useI18n();
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [domain, setDomain] = useState("");
+  const [email, setEmail] = useState(me?.user.email ?? "");
+  const q = useQuery({
+    queryKey: ["panel-domain"],
+    queryFn: () => api.get<PanelDomain>("/system/panel-domain"),
+    // the certificate arrives a few seconds after the site, so keep looking while it is not there yet
+    refetchInterval: (query) => (query.state.data?.domain && query.state.data.https !== "lets_encrypt" && query.state.data.status !== "error" ? 3000 : false),
+  });
+  const set = useMutation({
+    mutationFn: () => api.put<Accepted>("/system/panel-domain", { domain: domain.trim(), email: email.trim() || undefined }),
+    onSuccess: () => {
+      toast("ok", t("pdom.started"));
+      void qc.invalidateQueries({ queryKey: ["panel-domain"] });
+      void qc.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (e) => toast("danger", e instanceof ApiError ? e.message : t("err.generic")),
+  });
+  const d = q.data;
+  const ready = d?.domain && d.https === "lets_encrypt";
+  const expires = d?.cert?.not_after;
+  return (
+    <Card title={t("pdom.title")}>
+      <p className="mb-3 text-xs text-muted">{t("pdom.hint")}</p>
+      {q.isLoading ? (
+        <Skeleton className="h-16" />
+      ) : d?.domain ? (
+        <dl className="divide-y divide-line">
+          <Stat label={t("pdom.domain")}>
+            {ready ? (
+              <a href={d.url ?? "#"} className="underline" target="_blank" rel="noreferrer"><Mono>{d.domain}</Mono></a>
+            ) : (
+              <Mono>{d.domain}</Mono>
+            )}
+          </Stat>
+          <Stat label={t("pdom.state")}>
+            {ready ? (
+              <Badge tone="ok">{t("pdom.ready")}</Badge>
+            ) : d.status === "error" ? (
+              <Badge tone="danger">{t("pdom.failed")}</Badge>
+            ) : (
+              <Badge tone="accent"><Spinner className="size-3" /> {t("pdom.working")}</Badge>
+            )}
+          </Stat>
+          {ready && expires !== undefined && <Stat label={t("pdom.expires")}>{formatTime(expires, locale)}</Stat>}
+          <p className="pt-3 text-xs text-muted">{t(ready ? "pdom.renews" : "pdom.failed_hint")}</p>
+        </dl>
+      ) : (
+        <form
+          className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            set.mutate();
+          }}
+        >
+          <Field label={t("pdom.domain")} hint={t("pdom.domain_hint")}>
+            {(id) => <Input id={id} value={domain} placeholder="panel.example.com" onChange={(e) => setDomain(e.target.value)} autoComplete="off" required />}
+          </Field>
+          <Field label={t("pdom.email")}>{(id) => <Input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />}</Field>
+          <Button type="submit" variant="primary" loading={set.isPending} disabled={!domain.trim()}>
+            {t("pdom.set")}
+          </Button>
+        </form>
+      )}
+    </Card>
+  );
+}
+
 /** Panel updates from signed releases: check, install, go back. */
 export function UpdatesCard() {
   const { t } = useI18n();

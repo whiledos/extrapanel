@@ -9,6 +9,7 @@ mod host;
 mod jobs;
 mod mcp;
 mod offsite;
+mod panel_domain;
 mod setup;
 mod sites;
 mod system;

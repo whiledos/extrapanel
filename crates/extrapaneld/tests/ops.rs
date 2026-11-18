@@ -850,7 +850,7 @@ async fn anything_that_fails_verification_is_never_installed() {
     let (dir, h, _r, _) = setup(release_script(Release { signature_ok: true, checksum_ok: true, complete: true }));
     assert!(is_err(&call(&h, update_request("9.9.9")).await), "without a release key nothing can be verified");
     with_key(&dir);
-    for v in ["0.1.0", "0.0.1", "../9.9.9", "9.9.9/../.."] {
+    for v in [env!("CARGO_PKG_VERSION"), "0.0.1", "../9.9.9", "9.9.9/../.."] {
         assert!(is_err(&call(&h, update_request(v)).await), "{v}");
     }
 }
@@ -858,7 +858,8 @@ async fn anything_that_fails_verification_is_never_installed() {
 #[tokio::test]
 async fn rollback_goes_to_the_newest_older_release() {
     let (dir, h, runner, _) = setup(|_| CommandOutput::ok());
-    for v in ["0.0.5", "0.0.9", "0.1.0", "0.2.0"] {
+    // the running version is the middle one: rollback never goes to it or to a newer release
+    for v in ["0.0.5", "0.0.9", env!("CARGO_PKG_VERSION"), "0.2.0"] {
         std::fs::create_dir_all(dir.path().join("opt/extrapanel/releases").join(v)).unwrap();
     }
     std::fs::create_dir_all(dir.path().join("var/lib/extrapanel")).unwrap();

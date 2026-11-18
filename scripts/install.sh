@@ -32,7 +32,7 @@ BASE_URL_DEFAULT="https://get.extrapanel.com"
 # Ed25519 release-signing public key. Created once with scripts/gen-signing-key.sh;
 # the matching private key lives only in the release pipeline's secret store.
 XP_PUBKEY_PEM='-----BEGIN PUBLIC KEY-----
-REPLACE_WITH_RELEASE_PUBLIC_KEY
+MCowBQYDK2VwAyEALQPbSmd+VZFt2FFB1qzURPbkW6nBCiA5nMrFf8/MbUs=
 -----END PUBLIC KEY-----'
 
 PANEL_USER="extrapanel"
@@ -141,10 +141,6 @@ preflight() {
       *) die "unsupported OS: $os_name. Supported: Debian 12/13, Ubuntu 22.04/24.04 (set XP_SKIP_OS_CHECK=1 to try anyway)" ;;
     esac
   fi
-
-  if [ -z "$PUBKEY_FILE" ] && [[ "$XP_PUBKEY_PEM" == *REPLACE_WITH_RELEASE_PUBLIC_KEY* ]]; then
-    die "this copy of the installer has no release public key embedded, so signatures cannot be verified"
-  fi
 }
 
 # ---- download and verify -----------------------------------------------------------
@@ -233,7 +229,9 @@ install_files() {
   run ln -sfn "$OPT/current/xp" /usr/local/bin/xp
 
   run install -d -m 0750 -o root -g "$PANEL_USER" "$ETC"
-  run install -d -m 0750 -o "$PANEL_USER" -g "$PANEL_USER" "$VAR"
+  # 0751: the web server (another user) must be able to walk through to $VAR/acme for Let's Encrypt;
+  # execute without read lets it reach that one directory but not list anything else in here
+  run install -d -m 0751 -o "$PANEL_USER" -g "$PANEL_USER" "$VAR"
   run install -d -m 0750 -o root -g root "$LOG"
 
   # Secrets key: created once, never replaced (it would orphan every stored secret).
@@ -306,7 +304,8 @@ wait_healthy() {
   [ "$DRY_RUN" = 0 ] && [ "$START" = 1 ] || return 0
   local i
   for i in $(seq 1 30); do
-    if curl -ksf "https://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1; then return 0; fi
+    # the panel answers over HTTPS, or over plain HTTP when config.toml says tls = false
+    if curl -ksf "https://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1 || curl -sf "http://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1; then return 0; fi
     sleep 1
   done
   warn "the panel did not answer on port $PORT within 30 seconds"

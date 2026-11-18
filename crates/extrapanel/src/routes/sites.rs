@@ -22,6 +22,7 @@ use crate::state::AppState;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(create))
+        .route("/bulk-https", post(bulk_https))
         .route("/{id}", get(detail).patch(update).delete(remove))
         .route("/{id}/ssl", post(set_ssl))
         .route("/{id}/webserver", post(move_webserver))
@@ -208,6 +209,75 @@ async fn update(
     let job = submit(&state, &auth, site_jobs::UPDATE, format!("Update site {}", site.domains.primary), &site, params).await?;
     audit(&state, &auth, "site.update", &site, Some(&job)).await;
     Ok((StatusCode::ACCEPTED, Json(Accepted { site_id: id, job_id: job })))
+}
+
+#[derive(Deserialize)]
+struct BulkHttpsBody {
+    /// Also serve HTTP/3 (QUIC). HTTP/2 is always on for sites with HTTPS.
+    #[serde(default = "yes")]
+    http3: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Serialize)]
+struct Skipped {
+    domain: String,
+    reason: &'static str,
+}
+
+#[derive(Serialize)]
+struct BulkHttpsResult {
+    started: Vec<Accepted>,
+    skipped: Vec<Skipped>,
+    /// Whether UDP 443 was opened in the firewall for HTTP/3.
+    udp_opened: bool,
+}
+
+/// Turns on the HTTP to HTTPS redirect (and HTTP/3) for every site that already has a certificate.
+/// Sites without HTTPS, busy sites and sites that already have it are reported, not touched.
+async fn bulk_https(State(state): State<AppState>, auth: Authed, Json(body): Json<BulkHttpsBody>) -> ApiResult<Json<BulkHttpsResult>> {
+    auth.require(Section::Sites, Level::Write)?;
+    auth.require(Section::Ssl, Level::Write)?;
+    let (mut started, mut skipped) = (Vec::new(), Vec::new());
+    for record in state.store.list_sites().await? {
+        let domain = record.site.domains.primary.clone();
+        let skip = |reason| Skipped { domain: domain.clone(), reason };
+        if !record.site.ssl.enabled() {
+            skipped.push(skip("no certificate yet"));
+            continue;
+        }
+        if ensure_idle(&record).is_err() {
+            skipped.push(skip("busy"));
+            continue;
+        }
+        let mut ssl = record.site.ssl.clone();
+        ssl.redirect_http = true;
+        // an HTTP/3 switch only ever turns it on here; turning it off is done per site
+        ssl.http3 = ssl.http3 || body.http3;
+        if ssl == record.site.ssl {
+            skipped.push(skip("already on"));
+            continue;
+        }
+        let settings = SiteSettings { ssl: Some(ssl), ..Default::default() };
+        let site = sites::apply_settings(&state.store, &record.site, settings).await?;
+        let params = serde_json::json!({ "driver": record.driver, "site": site, "previous": record.site });
+        let job = submit(&state, &auth, site_jobs::UPDATE, format!("Update site {}", site.domains.primary), &site, params).await?;
+        audit(&state, &auth, "site.update", &site, Some(&job)).await;
+        started.push(Accepted { site_id: record.site.id.clone(), job_id: job });
+    }
+    // QUIC runs over UDP: without this rule browsers silently fall back to HTTP/2
+    let mut udp_opened = false;
+    if body.http3 && !started.is_empty() {
+        udp_opened = state
+            .agent
+            .firewall(xp_rpc::FirewallRequest::Allow { port: 443, proto: xp_rpc::Proto::Udp, from: None })
+            .await
+            .is_ok();
+    }
+    Ok(Json(BulkHttpsResult { started, skipped, udp_opened }))
 }
 
 #[derive(Deserialize)]

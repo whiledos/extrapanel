@@ -17,6 +17,7 @@ pub fn router() -> Router<AppState> {
         .route("/info", get(info))
         .route("/metrics", get(metrics))
         .route("/agent/ping", post(ping_agent))
+        .route("/panel-domain", get(super::panel_domain::get).put(super::panel_domain::set))
         .route("/services", get(services))
         .route("/services/{unit}/{action}", post(service_action))
         .route("/update", get(update_state))

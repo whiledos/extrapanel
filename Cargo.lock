@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "extrapanel"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -740,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "extrapaneld"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3151,7 +3151,7 @@ dependencies = [
 
 [[package]]
 name = "xp"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -3165,7 +3165,7 @@ dependencies = [
 
 [[package]]
 name = "xp-auth"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -3187,7 +3187,7 @@ dependencies = [
 
 [[package]]
 name = "xp-core"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "ipnet",
  "serde",
@@ -3199,7 +3199,7 @@ dependencies = [
 
 [[package]]
 name = "xp-jobs"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "serde",
@@ -3212,7 +3212,7 @@ dependencies = [
 
 [[package]]
 name = "xp-rpc"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "serde",
@@ -3225,7 +3225,7 @@ dependencies = [
 
 [[package]]
 name = "xp-ssl"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "rcgen",
  "rustls",
@@ -3236,7 +3236,7 @@ dependencies = [
 
 [[package]]
 name = "xp-store"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3249,7 +3249,7 @@ dependencies = [
 
 [[package]]
 name = "xp-templates"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_yaml_ng",
@@ -3258,7 +3258,7 @@ dependencies = [
 
 [[package]]
 name = "xp-webserver"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "hex",

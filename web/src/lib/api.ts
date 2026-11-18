@@ -304,6 +304,21 @@ export interface Accepted {
   job_id: string;
 }
 
+export interface BulkHttpsResult {
+  started: Accepted[];
+  skipped: { domain: string; reason: string }[];
+  udp_opened: boolean;
+}
+
+export interface PanelDomain {
+  domain: string | null;
+  site_id: string | null;
+  status: string | null;
+  https: string | null;
+  cert: { not_after?: number; san?: string[]; issuer?: string } | null;
+  url: string | null;
+}
+
 export interface ConfigVersion {
   version: number;
   checksum: string;

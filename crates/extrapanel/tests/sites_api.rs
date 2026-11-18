@@ -1175,3 +1175,87 @@ async fn the_ai_helper_needs_a_key_and_sends_only_what_it_is_asked_to_explain() 
     assert_eq!(h.call("DELETE", "/api/v1/ai", None).await.status, StatusCode::NO_CONTENT);
     assert_eq!(explain("x").await.status, StatusCode::CONFLICT);
 }
+
+#[tokio::test]
+async fn the_panel_gets_its_own_domain_with_a_certificate_that_renews() {
+    let h = harness().await;
+    let empty = h.call("GET", "/api/v1/system/panel-domain", None).await;
+    assert_eq!((empty.status, empty.body["domain"].is_null()), (StatusCode::OK, true));
+
+    // pretend certbot produces its live directory for the site's slug
+    let root = h.layout.ssl_root.ancestors().nth(3).unwrap().to_path_buf();
+    let live = root.join("etc/letsencrypt/live/panel-example-com");
+    std::fs::create_dir_all(&live).unwrap();
+    let issued = xp_ssl::self_signed(&["panel.example.com".to_string()], 90).unwrap();
+    std::fs::write(live.join("fullchain.pem"), &issued.fullchain_pem).unwrap();
+    std::fs::write(live.join("privkey.pem"), &issued.private_key_pem).unwrap();
+
+    let bad = h.call("PUT", "/api/v1/system/panel-domain", Some(json!({ "domain": "203.0.113.5", "email": "ops@example.com" }))).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+
+    let r = h.call("PUT", "/api/v1/system/panel-domain", Some(json!({ "domain": "Panel.Example.com", "email": "ops@example.com" }))).await;
+    assert_eq!(r.status, StatusCode::ACCEPTED);
+    h.state.jobs.wait(r.body["job_id"].as_str().unwrap(), Duration::from_secs(15)).await.unwrap();
+
+    // the second step (the certificate) starts by itself once the site exists
+    let mut view = Value::Null;
+    for _ in 0..200 {
+        view = h.call("GET", "/api/v1/system/panel-domain", None).await.body;
+        if view["https"] == "lets_encrypt" && view["status"] == "active" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(view["domain"], "panel.example.com");
+    assert_eq!(view["https"], "lets_encrypt", "{view}");
+    assert_eq!(view["url"], "https://panel.example.com/");
+
+    // the proxy points at the panel's own port and the certificate is requested with the contact address
+    let conf = std::fs::read_to_string(h.conf("panel-example-com")).unwrap();
+    assert!(conf.contains("proxy_pass http://127.0.0.1:8443"), "{conf}");
+    assert!(h.runner.commands().iter().any(|c| c.starts_with("certbot certonly --webroot") && c.contains("-d panel.example.com") && c.contains("ops@example.com")));
+
+    // renewals are copied into place even when certbot was not installed by the panel
+    let hook = std::fs::read_to_string(root.join("etc/letsencrypt/renewal-hooks/deploy/extrapanel.sh")).unwrap();
+    assert!(hook.contains("RENEWED_LINEAGE") && hook.contains("systemctl reload nginx"));
+
+    // a second domain is refused while the first site exists
+    let again = h.call("PUT", "/api/v1/system/panel-domain", Some(json!({ "domain": "other.example.com", "email": "ops@example.com" }))).await;
+    assert_eq!(again.status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn cookies_are_secure_behind_an_https_proxy() {
+    let h = harness().await;
+    let mut headers = axum::http::HeaderMap::new();
+    assert!(!h.state.secure_cookies(&headers), "plain HTTP to a panel without TLS");
+    headers.insert("x-forwarded-proto", "https".parse().unwrap());
+    assert!(h.state.secure_cookies(&headers), "the web server in front terminates HTTPS");
+}
+#[tokio::test]
+async fn bulk_https_turns_on_redirect_and_http3_for_sites_that_have_a_certificate() {
+    let h = harness().await;
+    let mk = |d: &'static str| json!({ "domain": d, "template": "spa" });
+    let (_, _, a) = h.run("POST", "/api/v1/sites", Some(mk("one.example.com"))).await;
+    h.run("POST", "/api/v1/sites", Some(mk("two.example.com"))).await;
+    let one = a["site_id"].as_str().unwrap().to_string();
+    let (_, state, _) = h.run("POST", &format!("/api/v1/sites/{one}/ssl"), Some(json!({ "mode": "self_signed" }))).await;
+    assert_eq!(state, Some(JobState::Succeeded));
+    assert!(!std::fs::read_to_string(h.conf("one-example-com")).unwrap().contains("quic"));
+
+    let r = h.call("POST", "/api/v1/sites/bulk-https", Some(json!({}))).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.body["started"].as_array().unwrap().len(), 1);
+    assert_eq!(r.body["skipped"][0]["domain"], "two.example.com", "a site without a certificate is left alone");
+    assert_eq!(r.body["udp_opened"], true);
+    h.state.jobs.wait(r.body["started"][0]["job_id"].as_str().unwrap(), Duration::from_secs(15)).await.unwrap();
+
+    let conf = std::fs::read_to_string(h.conf("one-example-com")).unwrap();
+    assert!(conf.contains("quic") && conf.contains("Alt-Svc") && conf.contains("return 301 https://"), "{conf}");
+    assert!(!std::fs::read_to_string(h.conf("two-example-com")).unwrap().contains("quic"));
+    assert!(h.runner.commands().iter().any(|c| c.starts_with("ufw allow") && c.contains("443/udp")), "{:?}", h.runner.commands());
+
+    // running it again changes nothing
+    let again = h.call("POST", "/api/v1/sites/bulk-https", Some(json!({}))).await;
+    assert!(again.body["started"].as_array().unwrap().is_empty());
+}

@@ -7,7 +7,7 @@ import { LOCALES, useI18n, type Locale, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
 import type { ThemePref } from "../lib/theme";
 import { useThemePref } from "../lib/theme";
-import { AiCard, BrandingCard, ServicesTab, SoftwareTab, TokensTab, UpdatesCard } from "./SettingsExtras";
+import { AiCard, BrandingCard, PanelDomainCard, ServicesTab, SoftwareTab, TokensTab, UpdatesCard } from "./SettingsExtras";
 import { Badge, Button, Card, ChoiceCard, Mono, PageHeader, Skeleton, Stat, useToast } from "../ui/kit";
 
 type Tab = "profile" | "appearance" | "tokens" | "services" | "software" | "activity" | "about";
@@ -150,6 +150,7 @@ function About() {
           <Stat label={t("settings.version")}><Mono>{health.data?.version ?? "…"}</Mono></Stat>
         </dl>
       </Card>
+      {can(me, "settings", "manage") && <PanelDomainCard />}
       {can(me, "settings", "manage") && <UpdatesCard />}
       {can(me, "settings", "manage") && <AiCard />}
       {can(me, "settings", "manage") && <BrandingCard />}

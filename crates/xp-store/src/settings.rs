@@ -24,6 +24,8 @@ pub mod keys {
     /// Anthropic API key (sealed) and model for the AI helper.
     pub const AI_KEY: &str = "ai_key";
     pub const AI_MODEL: &str = "ai_model";
+    /// The panel's own domain: JSON `{"domain": ..., "site_id": ...}` of the proxy site in front of it.
+    pub const PANEL_DOMAIN: &str = "panel_domain";
     pub const BRAND_NAME: &str = "brand_name";
     pub const BRAND_ACCENT: &str = "brand_accent";
 }

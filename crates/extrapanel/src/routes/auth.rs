@@ -79,14 +79,14 @@ async fn login(State(state): State<AppState>, addr: ClientAddr, headers: HeaderM
         LoginOutcome::Success { token, user } => {
             let role = Role::parse(&user.role)?;
             let dto = me_dto(&state, &user, role).await?;
-            Ok(([(header::SET_COOKIE, session_cookie(&token, state.secure_cookies()))], Json(dto)).into_response())
+            Ok(([(header::SET_COOKIE, session_cookie(&token, state.secure_cookies(&headers)))], Json(dto)).into_response())
         }
     }
 }
 
-async fn logout(State(state): State<AppState>, addr: ClientAddr, auth: Authed) -> ApiResult<Response> {
+async fn logout(State(state): State<AppState>, addr: ClientAddr, headers: HeaderMap, auth: Authed) -> ApiResult<Response> {
     state.auth.logout(&auth.0, addr.ip().as_deref()).await?;
-    Ok(([(header::SET_COOKIE, clear_cookie(state.secure_cookies()))], StatusCode::NO_CONTENT).into_response())
+    Ok(([(header::SET_COOKIE, clear_cookie(state.secure_cookies(&headers)))], StatusCode::NO_CONTENT).into_response())
 }
 
 async fn me(State(state): State<AppState>, auth: Authed) -> ApiResult<Json<MeDto>> {

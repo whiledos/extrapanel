@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpRight, Lock, Plus } from "lucide-react";
 import { Link } from "react-router";
-import { api, type SiteView } from "../lib/api";
+import { api, ApiError, type BulkHttpsResult, type SiteView } from "../lib/api";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Button, Mono, PageHeader, Skeleton } from "../ui/kit";
+import { Button, ConfirmButton, Mono, PageHeader, Skeleton, useToast } from "../ui/kit";
 import { SiteStatusBadge, httpsBadge } from "../ui/site";
 
 /** One row per site, big domain, status blocks on the right: a board, not a table of cells. */
@@ -13,6 +13,18 @@ export function Sites() {
   const { data: me } = useMe();
   const { data, isLoading } = useQuery({ queryKey: ["sites"], queryFn: () => api.get<SiteView[]>("/sites") });
   const add = can(me, "sites", "write");
+  const qc = useQueryClient();
+  const toast = useToast();
+  const bulk = useMutation({
+    mutationFn: () => api.post<BulkHttpsResult>("/sites/bulk-https", { http3: true }),
+    onSuccess: (r) => {
+      toast("ok", r.started.length > 0 ? t("sites.https_all_done", { n: r.started.length }) : t("sites.https_all_none"));
+      void qc.invalidateQueries({ queryKey: ["sites"] });
+      void qc.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (e) => toast("danger", e instanceof ApiError ? e.message : t("err.generic")),
+  });
+  const canHttps = add && can(me, "ssl", "write") && (data?.length ?? 0) > 0;
 
   return (
     <div>
@@ -21,12 +33,20 @@ export function Sites() {
         description={data && data.length > 0 ? t("dash.sites_count", { n: data.length }) : undefined}
         actions={
           add && (
-            <Link to="/sites/new">
-              <Button variant="primary">
-                <Plus className="size-4" />
-                {t("sites.new")}
-              </Button>
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              {canHttps && (
+                <ConfirmButton armedLabel={t("sites.https_all_confirm")} loading={bulk.isPending} onConfirm={() => bulk.mutate()}>
+                  <Lock className="size-4" />
+                  {t("sites.https_all")}
+                </ConfirmButton>
+              )}
+              <Link to="/sites/new">
+                <Button variant="primary">
+                  <Plus className="size-4" />
+                  {t("sites.new")}
+                </Button>
+              </Link>
+            </div>
           )
         }
       />
