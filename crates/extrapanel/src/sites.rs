@@ -52,6 +52,7 @@ pub struct SiteSettings {
     pub cache: Option<CacheConfig>,
     pub access: Option<AccessRules>,
     pub protection: Option<xp_core::site::Protection>,
+    pub advanced: Option<xp_core::site::Advanced>,
 }
 
 pub fn slug_for(domain: &str) -> String {
@@ -123,6 +124,7 @@ pub async fn plan_create(store: &Store, templates: &Templates, req: CreateSite, 
         max_body_mb: 64,
         php: Default::default(),
         protection: Default::default(),
+        advanced: Default::default(),
     };
     site.validate()?;
 
@@ -204,6 +206,9 @@ pub async fn apply_settings(store: &Store, current: &Site, settings: SiteSetting
     }
     if let Some(p) = settings.protection {
         site.protection = p;
+    }
+    if let Some(a) = settings.advanced {
+        site.advanced = a;
     }
     site.validate()?;
 

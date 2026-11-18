@@ -196,6 +196,9 @@ impl WebServerDriver for ApacheDriver {
         if site.cache.mode != CacheMode::Off {
             return Err(Error::invalid("response caching is not available for Apache sites yet"));
         }
+        if !site.advanced.is_empty() {
+            return Err(Error::invalid("advanced nginx directives only apply to nginx and nginx + Apache sites"));
+        }
         if site.protection.rate_limit_per_minute.is_some() {
             return Err(Error::invalid("request rate limiting is not available for Apache sites; nginx or nginx + Apache provide it"));
         }

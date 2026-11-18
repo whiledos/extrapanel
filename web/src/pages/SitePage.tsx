@@ -518,6 +518,10 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
   const caps = servers.data?.find((w) => w.kind === view.driver)?.capabilities ?? [];
   const hasWaf = caps.includes("waf");
   const hasRate = caps.includes("rate_limit");
+  // raw directives exist only where nginx is in front, and only administrators may change them
+  const hasAdvanced = view.driver === "nginx" || view.driver === "nginx_apache";
+  const { data: me } = useMe();
+  const [adv, setAdv] = useState({ server: s.advanced?.server ?? "", location: s.advanced?.location ?? "" });
 
   const save = useSiteAction(
     () =>
@@ -529,6 +533,7 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
         php_version: s.backend.type === "php" ? php : undefined,
         php: s.backend.type === "php" ? { memory_limit_mb: Number(limits.memory) || 256, max_execution_time: Number(limits.time) || 60, max_children: Number(limits.children) || 10, display_errors: limits.errors } : undefined,
         redirects: redirects.filter((r) => r.from && r.to),
+        advanced: hasAdvanced && can(me, "sites", "manage") ? adv : undefined,
         protection: hasWaf || hasRate ? { waf: hasWaf ? waf : "off", rate_limit_per_minute: hasRate && rate ? Number(rate) : null } : undefined,
       }),
     () => toast("ok", t("common.save")),
@@ -604,6 +609,20 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
             )}
           </div>
           {hasWaf && waf !== "off" && <p className="mt-3 text-xs text-muted">{t("prot.install_hint")}</p>}
+        </Card>
+      )}
+
+      {hasAdvanced && (
+        <Card title={t("adv.title")}>
+          <p className="mb-3 max-w-3xl text-[13px] text-muted">{t("adv.desc")}</p>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Field label={t("adv.server")} hint={t("adv.server_hint")} optional={t("common.optional")}>
+              {(id) => <textarea id={id} value={adv.server} onChange={(e) => setAdv({ ...adv, server: e.target.value })} rows={6} spellCheck={false} disabled={!writable || !can(me, "sites", "manage")} className="w-full rounded-md border border-line bg-surface p-2 font-mono text-[12px]" />}
+            </Field>
+            <Field label={t("adv.location")} hint={t("adv.location_hint")} optional={t("common.optional")}>
+              {(id) => <textarea id={id} value={adv.location} onChange={(e) => setAdv({ ...adv, location: e.target.value })} rows={6} spellCheck={false} disabled={!writable || !can(me, "sites", "manage")} className="w-full rounded-md border border-line bg-surface p-2 font-mono text-[12px]" />}
+            </Field>
+          </div>
         </Card>
       )}
 

@@ -199,6 +199,10 @@ async fn update(
     auth.require(Section::Sites, Level::Write)?;
     let record = load(&state, &id).await?;
     ensure_idle(&record)?;
+    // raw web server directives can expose files and reach other services: administrators only
+    if body.advanced.as_ref().is_some_and(|a| *a != record.site.advanced) {
+        auth.require(Section::Sites, Level::Manage)?;
+    }
     let site = sites::apply_settings(&state.store, &record.site, body).await?;
     let params = serde_json::json!({ "driver": record.driver, "site": site, "previous": record.site });
     let job = submit(&state, &auth, site_jobs::UPDATE, format!("Update site {}", site.domains.primary), &site, params).await?;

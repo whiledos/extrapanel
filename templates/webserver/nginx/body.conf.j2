@@ -149,7 +149,12 @@
 {% if backend.tls %}
         proxy_ssl_server_name on;
 {% endif %}
+{% if default_timeout %}
         proxy_read_timeout 60s;
+{% endif %}
+{% if advanced_location %}
+{{ advanced_location | indent(8, true) }}
+{% endif %}
 {% if cache and cache.kind == "proxy" %}
         proxy_cache {{ cache.zone }};
         proxy_cache_valid 200 301 302 {{ cache.ttl }}s;
@@ -162,4 +167,8 @@
         return {{ backend.code }} {{ backend.to }};
     }
 {% endif %}
+{% endif %}
+{% if advanced_server %}
+
+{{ advanced_server | indent(4, true) }}
 {% endif %}

@@ -482,3 +482,47 @@ fn the_firewall_and_rate_limits_are_rendered_for_nginx_and_refused_where_they_do
         assert!(s.validate().is_err(), "{bad:?}");
     }
 }
+
+#[test]
+fn nginx_can_bind_one_address_and_takes_advanced_directives() {
+    use xp_core::site::Advanced;
+    let mut bound = layout();
+    bound.listen_ip = Some("203.0.113.7".into());
+    let driver = driver_for(WebServerKind::Nginx, bound).unwrap();
+
+    let mut s = static_site();
+    s.kind = SiteKind::Node;
+    s.backend = Backend::Proxy { scheme: Scheme::Http, host: "127.0.0.1".into(), port: 3102, websocket: false, preserve_host: true };
+    s.ssl = with_ssl(SslMode::Custom);
+    s.advanced = Advanced {
+        server: "location /anon-stars/ {\n    proxy_pass http://127.0.0.1:3103/;\n}\nif ($wd_is_cf = 0) { return 444; }".into(),
+        location: "proxy_set_header Authorization $wd_auth;\nproxy_read_timeout 300s;".into(),
+    };
+    let conf = &config_text(&driver.render(&s).unwrap());
+    assert!(conf.contains("listen 203.0.113.7:80;") && conf.contains("listen 203.0.113.7:443 ssl http2;"), "{conf}");
+    assert!(!conf.contains("listen 80;") && !conf.contains("[::]"), "only the configured address: {conf}");
+    assert!(conf.contains("proxy_set_header Authorization $wd_auth;") && conf.contains("location /anon-stars/ {"), "{conf}");
+    assert!(conf.contains("proxy_read_timeout 300s;") && !conf.contains("proxy_read_timeout 60s;"), "{conf}");
+
+    // without the setting nothing changes: every address, IPv4 and IPv6
+    let plain = config_text(&render(WebServerKind::Nginx, &static_site()).unwrap());
+    assert!(plain.contains("listen 80;") && plain.contains("listen [::]:80;"), "{plain}");
+
+    // only nginx has these directives; the others say so
+    for kind in [WebServerKind::Apache, WebServerKind::Caddy, WebServerKind::OpenLiteSpeed] {
+        assert!(render(kind, &s).is_err(), "{kind:?}");
+    }
+    assert!(render(WebServerKind::NginxApache, &s).is_ok(), "the nginx in front takes them");
+}
+
+#[test]
+fn advanced_directives_cannot_break_out_of_their_block_or_load_code() {
+    use xp_core::site::Advanced;
+    let ok = |server: &str, location: &str| Advanced { server: server.into(), location: location.into() }.validate();
+    assert!(ok("add_header X-A \"{ not a block }\" always;", "").is_ok(), "braces inside quotes are text");
+    assert!(ok("location /a { return 204; }", "proxy_set_header X $y;").is_ok());
+    for bad in ["} server { listen 80; ", "location /a {", "add_header X \"unterminated;", "load_module modules/x.so;", "perl_set $x 'sub {}';", "access_by_lua_block { }", "user root;", "x\u{0}y"] {
+        assert!(ok(bad, "").is_err() && ok("", bad).is_err(), "{bad:?}");
+    }
+    assert!(ok(&"a;\n".repeat(5000), "").is_err(), "length is capped");
+}

@@ -306,6 +306,68 @@ impl Protection {
     }
 }
 
+/// Raw nginx directives for what the neutral model cannot express (extra locations, header maps, custom limits).
+/// Written by administrators only; the web server's own check still validates the result before it goes live.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct Advanced {
+    /// Added inside the site's `server` blocks.
+    #[serde(default)]
+    pub server: String,
+    /// Added inside `location /` of proxy sites, after the proxy settings.
+    #[serde(default)]
+    pub location: String,
+}
+
+impl Advanced {
+    pub fn is_empty(&self) -> bool {
+        self.server.trim().is_empty() && self.location.trim().is_empty()
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        for (what, text) in [("server", &self.server), ("location", &self.location)] {
+            if text.len() > 8000 {
+                return Err(Error::invalid(format!("advanced {what} directives are limited to 8000 characters")));
+            }
+            if text.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\t')) {
+                return Err(Error::invalid(format!("advanced {what} directives contain control characters")));
+            }
+            // braces must balance outside quotes, so a snippet cannot close the block it sits in
+            let (mut depth, mut quote) = (0i32, None::<char>);
+            for c in text.chars() {
+                match (quote, c) {
+                    (None, '\''  | '"') => quote = Some(c),
+                    (Some(q), c) if c == q => quote = None,
+                    (None, '{') => depth += 1,
+                    (None, '}') => {
+                        depth -= 1;
+                        if depth < 0 {
+                            return Err(Error::invalid(format!("advanced {what} directives close a block they did not open")));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if depth != 0 || quote.is_some() {
+                return Err(Error::invalid(format!("advanced {what} directives have unbalanced braces or quotes")));
+            }
+            // directives that load code or reach outside the site
+            // (looked at per statement, so `a; load_module x;` on one line is caught too)
+            for statement in text.split([';', '{', '}', '\n']) {
+                let name = statement.split_whitespace().next().unwrap_or("");
+                let banned = name.starts_with("perl_")
+                    || name.starts_with("lua_")
+                    || name.contains("_by_lua")
+                    || name.starts_with("js_")
+                    || matches!(name, "load_module" | "include" | "ssl_engine" | "daemon" | "user" | "env" | "pid" | "ssl_certificate_key" | "ssl_certificate");
+                if banned {
+                    return Err(Error::invalid(format!("the directive '{name}' is not allowed in advanced settings")));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorPage {
     pub code: u16,
@@ -347,6 +409,8 @@ pub struct Site {
     pub php: PhpSettings,
     #[serde(default)]
     pub protection: Protection,
+    #[serde(default)]
+    pub advanced: Advanced,
 }
 
 fn default_max_body() -> u32 {
@@ -462,6 +526,7 @@ impl Site {
         }
         self.php.validate()?;
         self.protection.validate()?;
+        self.advanced.validate()?;
         if self.max_body_mb == 0 || self.max_body_mb > 102_400 {
             return Err(Error::invalid("max_body_mb: must be 1..=102400"));
         }
@@ -607,6 +672,7 @@ pub mod fixtures {
             max_body_mb: 64,
             php: PhpSettings::default(),
             protection: Protection::default(),
+            advanced: Advanced::default(),
         }
     }
 }

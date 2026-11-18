@@ -24,6 +24,9 @@ pub struct Layout {
     pub cache_root: PathBuf,
     /// Webroot for ACME HTTP-01 challenges.
     pub acme_root: PathBuf,
+    /// The address nginx binds to, when the server already has other sites bound to one specific address
+    /// (`/etc/extrapanel/listen-ip`). None: every address.
+    pub listen_ip: Option<String>,
 }
 
 impl Layout {
@@ -42,6 +45,7 @@ impl Layout {
             php_run: p("run/php"),
             cache_root: p("var/cache/extrapanel"),
             acme_root: p("var/lib/extrapanel/acme"),
+            listen_ip: std::fs::read_to_string(p("etc/extrapanel/listen-ip")).ok().map(|s| s.trim().to_string()).filter(|s| s.parse::<std::net::IpAddr>().is_ok()),
         }
     }
 

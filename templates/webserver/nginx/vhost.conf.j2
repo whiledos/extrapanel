@@ -12,8 +12,9 @@ limit_req_zone $binary_remote_addr zone={{ rate.zone }}:10m rate={{ rate.rpm }}r
 {% endif %}
 {% if ssl %}
 server {
-    listen 80;
-    listen [::]:80;
+{% for l in listen_http %}
+    listen {{ l }};
+{% endfor %}
     server_name {{ names }};
     access_log {{ log_dir }}/access.log;
     error_log {{ log_dir }}/error.log;
@@ -37,11 +38,13 @@ server {
 }
 
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+{% for l in listen_https %}
+    listen {{ l }};
+{% endfor %}
 {% if ssl.http3 %}
-    listen 443 quic;
-    listen [::]:443 quic;
+{% for l in listen_quic %}
+    listen {{ l }};
+{% endfor %}
     add_header Alt-Svc 'h3=":443"; ma=86400' always;
 {% endif %}
     server_name {{ names }};
@@ -79,8 +82,9 @@ server {
 }
 {% else %}
 server {
-    listen 80;
-    listen [::]:80;
+{% for l in listen_http %}
+    listen {{ l }};
+{% endfor %}
     server_name {{ names }};
     access_log {{ log_dir }}/access.log;
     error_log {{ log_dir }}/error.log;

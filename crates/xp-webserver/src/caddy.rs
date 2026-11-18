@@ -229,6 +229,9 @@ impl WebServerDriver for CaddyDriver {
         if site.cache.mode != CacheMode::Off {
             return Err(Error::invalid("response caching is not available for Caddy sites"));
         }
+        if !site.advanced.is_empty() {
+            return Err(Error::invalid("advanced nginx directives only apply to nginx and nginx + Apache sites"));
+        }
         if site.protection != Default::default() {
             return Err(Error::invalid("the firewall and request rate limits are not available for Caddy sites"));
         }

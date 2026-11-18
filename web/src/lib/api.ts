@@ -275,6 +275,7 @@ export interface SiteModel {
   max_body_mb: number;
   php: PhpSettings;
   protection?: { waf: "off" | "detect" | "block"; rate_limit_per_minute: number | null };
+  advanced?: { server: string; location: string };
 }
 
 export interface CertInfo {

@@ -9,3 +9,5 @@
 *.pem
 .env
 .env.*
+
+*.tsbuildinfo

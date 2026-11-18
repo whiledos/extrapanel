@@ -41,6 +41,15 @@ impl NginxDriver {
         Self { layout, env }
     }
 
+    /// `listen` arguments for `port`: every address (IPv4 and IPv6), or the one configured address.
+    fn listen(&self, port: u16, flags: &str) -> Vec<String> {
+        match self.layout.listen_ip.as_deref() {
+            Some(ip) if ip.contains(':') => vec![format!("[{ip}]:{port}{flags}")],
+            Some(ip) => vec![format!("{ip}:{port}{flags}")],
+            None => vec![format!("{port}{flags}"), format!("[::]:{port}{flags}")],
+        }
+    }
+
     fn snippets_dir(&self) -> String {
         fwd(&self.layout.conf_root.join("snippets"))
     }
@@ -147,6 +156,13 @@ impl NginxDriver {
             assets_days: site.cache.static_assets_days,
             cache,
             backend,
+            listen_http: self.listen(80, ""),
+            listen_https: self.listen(443, " ssl http2"),
+            listen_quic: self.listen(443, " quic"),
+            advanced_server: site.advanced.server.trim_end().to_string(),
+            advanced_location: site.advanced.location.trim_end().to_string(),
+            // an explicit timeout in the advanced directives replaces the default one
+            default_timeout: !site.advanced.location.contains("proxy_read_timeout"),
             waf: match site.protection.waf {
                 WafMode::Off => None,
                 WafMode::Detect => Some(fwd(&l.conf_root.join("waf/detect.conf"))),
@@ -329,6 +345,12 @@ struct SiteCtx {
     /// The ModSecurity rules file for this site, when the firewall is on.
     waf: Option<String>,
     rate: Option<RateCtx>,
+    listen_http: Vec<String>,
+    listen_https: Vec<String>,
+    listen_quic: Vec<String>,
+    advanced_server: String,
+    advanced_location: String,
+    default_timeout: bool,
 }
 
 #[derive(Serialize)]
