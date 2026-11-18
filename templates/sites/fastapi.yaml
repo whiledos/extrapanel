@@ -1,0 +1,12 @@
+id: fastapi
+name: FastAPI
+category: python
+description: FastAPI (ASGI) served by uvicorn on a local port.
+runtime: { type: python, version: "3.12" }
+inputs:
+  - { key: port, type: port, auto: true }
+  - { key: app_module, type: string, label: App module, default: "main:app" }
+build: ["pip install -r requirements.txt"]
+start: "uvicorn {{app_module}} --host 127.0.0.1 --port {{port}}"
+proxy: { upstream: "127.0.0.1:{{port}}", websocket: true }
+healthcheck: { path: "/", timeout: 10s }

@@ -1,0 +1,24 @@
+[package]
+name = "xp-rpc"
+description = "Typed RPC protocol between the unprivileged panel and the root agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Allows `tcp:` endpoints. Development/test builds only: the production agent
+# is unix-socket only and verifies the peer's uid.
+dev-tcp = []
+
+[dependencies]
+xp-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,74 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com;
+    access_log /srv/xp/var/log/extrapanel/sites/example-com/access.log;
+    error_log /srv/xp/var/log/extrapanel/sites/example-com/error.log;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /srv/xp/var/lib/extrapanel/acme;
+        default_type text/plain;
+        auth_basic off;
+        allow all;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name example.com;
+    access_log /srv/xp/var/log/extrapanel/sites/example-com/access.log;
+    error_log /srv/xp/var/log/extrapanel/sites/example-com/error.log;
+
+    ssl_certificate /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem;
+    ssl_certificate_key /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:xp_ssl:10m;
+    ssl_session_tickets off;
+    ssl_client_certificate /srv/xp/etc/extrapanel/ssl/cloudflare-origin-pull-ca.pem;
+    ssl_verify_client on;
+
+    client_max_body_size 64m;
+    include /srv/xp/etc/nginx/extrapanel/snippets/cloudflare-realip.conf;
+
+    if ($xp_from_cloudflare = 0) {
+        return 403;
+    }
+
+    if ($xp_bad_bot) {
+        return 403;
+    }
+
+    root /home/example/htdocs/example.com;
+    index index.php index.html;
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
+        fastcgi_split_path_info ^(.+\.php)(/.+)$;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+        fastcgi_pass unix:/srv/xp/run/php/php8.4-fpm-example-com.sock;
+    }
+}
+

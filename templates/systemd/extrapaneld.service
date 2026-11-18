@@ -1,0 +1,32 @@
+[Unit]
+Description=ExtraPanel root agent
+Documentation=https://extrapanel.com/docs
+After=network.target
+Before=extrapanel.service
+
+[Service]
+Type=simple
+# The agent is the only privileged part. It accepts typed requests from the
+# panel's account over a unix socket and nothing else (see docs/security.md).
+ExecStart=/opt/extrapanel/current/extrapaneld --panel-user extrapanel --panel-group extrapanel
+Restart=on-failure
+RestartSec=2
+User=root
+RuntimeDirectory=extrapanel
+RuntimeDirectoryMode=0755
+UMask=0027
+
+# It must manage services, web server configs and system users, so the
+# sandbox is looser than the panel's; these still apply:
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

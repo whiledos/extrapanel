@@ -1,0 +1,165 @@
+    client_max_body_size {{ max_body }}m;
+{% if waf %}
+    modsecurity on;
+    modsecurity_rules_file {{ waf }};
+{% endif %}
+{% if rate %}
+    limit_req zone={{ rate.zone }} burst={{ rate.burst }} nodelay;
+    limit_req_status 429;
+{% endif %}
+{% if cf_realip %}
+    include {{ snippets_dir }}/cloudflare-realip.conf;
+{% endif %}
+{% if www_redirect %}
+
+    if ($host = "{{ www_redirect.from }}") {
+        return 301 $scheme://{{ www_redirect.to }}$request_uri;
+    }
+{% endif %}
+{% if cf_only %}
+
+    if ($xp_from_cloudflare = 0) {
+        return 403;
+    }
+{% endif %}
+{% if block_bots %}
+
+    if ($xp_bad_bot) {
+        return 403;
+    }
+{% endif %}
+{% if deny or allow %}
+
+{% for net in deny %}
+    deny {{ net }};
+{% endfor %}
+{% for net in allow %}
+    allow {{ net }};
+{% endfor %}
+{% if allow %}
+    deny all;
+{% endif %}
+{% endif %}
+{% if basic_auth %}
+
+    auth_basic "{{ basic_auth.realm }}";
+    auth_basic_user_file {{ basic_auth.file }};
+{% endif %}
+{% if maintenance %}
+
+    location / {
+        default_type text/html;
+        add_header Retry-After 3600 always;
+        return 503 '<!doctype html><meta charset="utf-8"><title>Maintenance</title><h1>Under maintenance</h1><p>Please check back soon.</p>';
+    }
+{% else %}
+{% if cache and cache.kind == "fastcgi" or cache and cache.kind == "proxy" %}
+
+    add_header X-Cache-Status $upstream_cache_status;
+{% endif %}
+{% for p in error_pages %}
+
+    error_page {{ p.code }} {{ p.page }};
+    location = {{ p.page }} {
+        root {{ docroot }};
+        internal;
+    }
+{% endfor %}
+{% for r in redirects %}
+
+    location {% if r.prefix %}^~{% else %}={% endif %} {{ r.from }} {
+        return {{ r.code }} {{ r.to }};
+    }
+{% endfor %}
+{% if backend.kind == "static" %}
+
+    root {{ docroot }};
+    index index.html index.htm;
+{% if assets_days %}
+
+    location ~* \.(?:css|js|mjs|jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp4|webm|pdf)$ {
+        expires {{ assets_days }}d;
+        access_log off;
+        try_files $uri =404;
+    }
+{% endif %}
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    location / {
+        try_files $uri $uri/ {% if backend.spa %}/index.html{% else %}=404{% endif %};
+{% if backend.autoindex %}
+        autoindex on;
+{% endif %}
+    }
+{% elif backend.kind == "php" %}
+
+    root {{ docroot }};
+    index index.php index.html;
+{% if assets_days %}
+
+    location ~* \.(?:css|js|mjs|jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp4|webm|pdf)$ {
+        expires {{ assets_days }}d;
+        access_log off;
+        try_files $uri =404;
+    }
+{% endif %}
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    location / {
+        try_files $uri $uri/ {% if backend.front_controller %}/index.php?$query_string{% else %}=404{% endif %};
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
+        fastcgi_split_path_info ^(.+\.php)(/.+)$;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+        fastcgi_pass unix:{{ backend.socket }};
+{% if cache and cache.kind == "fastcgi" %}
+        set $xp_skip_cache 0;
+        if ($request_method = POST) { set $xp_skip_cache 1; }
+        if ($http_cookie ~* "wordpress_logged_in|PHPSESSID|comment_author") { set $xp_skip_cache 1; }
+        fastcgi_cache {{ cache.zone }};
+        fastcgi_cache_key "$scheme$request_method$host$request_uri";
+        fastcgi_cache_valid 200 301 302 {{ cache.ttl }}s;
+        fastcgi_cache_bypass $xp_skip_cache;
+        fastcgi_no_cache $xp_skip_cache;
+{% endif %}
+    }
+{% elif backend.kind == "proxy" %}
+
+    location / {
+        proxy_pass {{ backend.upstream }};
+        proxy_http_version 1.1;
+        proxy_set_header Host {{ backend.host_header }};
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+{% if backend.websocket %}
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $xp_connection_upgrade;
+{% endif %}
+{% if backend.tls %}
+        proxy_ssl_server_name on;
+{% endif %}
+        proxy_read_timeout 60s;
+{% if cache and cache.kind == "proxy" %}
+        proxy_cache {{ cache.zone }};
+        proxy_cache_valid 200 301 302 {{ cache.ttl }}s;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+{% endif %}
+    }
+{% elif backend.kind == "redirect" %}
+
+    location / {
+        return {{ backend.code }} {{ backend.to }};
+    }
+{% endif %}
+{% endif %}

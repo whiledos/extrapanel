@@ -1,0 +1,24 @@
+[package]
+name = "xp"
+description = "ExtraPanel command-line tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+dev-tcp = ["xp-rpc/dev-tcp"]
+
+[dependencies]
+xp-core.workspace = true
+xp-rpc.workspace = true
+xp-store.workspace = true
+xp-auth.workspace = true
+tokio.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

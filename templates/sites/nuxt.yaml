@@ -1,0 +1,11 @@
+id: nuxt
+name: Nuxt
+category: nodejs
+description: Nuxt in server mode.
+runtime: { type: node, version: "22" }
+inputs:
+  - { key: port, type: port, auto: true }
+build: ["npm ci", "npm run build"]
+start: "node .output/server/index.mjs"
+proxy: { upstream: "127.0.0.1:{{port}}", websocket: true }
+healthcheck: { path: "/", timeout: 10s }

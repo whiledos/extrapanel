@@ -1,0 +1,25 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com;
+    access_log /srv/xp/var/log/extrapanel/sites/example-com/access.log;
+    error_log /srv/xp/var/log/extrapanel/sites/example-com/error.log;
+
+    client_max_body_size 64m;
+
+    root /home/example/htdocs/example.com;
+    index index.html index.htm;
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+

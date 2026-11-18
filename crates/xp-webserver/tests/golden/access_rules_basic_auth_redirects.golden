@@ -1,0 +1,45 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com;
+    access_log /srv/xp/var/log/extrapanel/sites/example-com/access.log;
+    error_log /srv/xp/var/log/extrapanel/sites/example-com/error.log;
+
+    client_max_body_size 64m;
+
+    deny 203.0.113.66/32;
+    allow 203.0.113.0/24;
+    allow 2001:db8::/32;
+    deny all;
+
+    auth_basic "Staging area";
+    auth_basic_user_file /srv/xp/etc/nginx/extrapanel/htpasswd/example-com;
+
+    location = /old-page {
+        return 301 /new-page;
+    }
+
+    location ^~ /blog/ {
+        return 308 https://blog.example.com$request_uri;
+    }
+
+    root /home/example/htdocs/example.com;
+    index index.html index.htm;
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+
+### htpasswd/example-com (mode 640)
+alice:$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+bob:$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+

@@ -1,0 +1,11 @@
+/target
+**/node_modules
+/web/dist
+/.dev
+*.db
+*.db-shm
+*.db-wal
+*.key
+*.pem
+.env
+.env.*

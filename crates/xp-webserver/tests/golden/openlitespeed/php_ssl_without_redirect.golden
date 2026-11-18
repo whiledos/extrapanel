@@ -1,0 +1,74 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit.
+vhTemplate xp-example-com {
+  templateFile            /srv/xp/usr/local/lsws/conf/extrapanel/templates/example-com.conf
+  listeners               xp-http, xp-https
+  member example-com {
+    vhDomain                example.com
+    vhRoot                  /home/example/htdocs/example.com
+  }
+}
+
+### templates/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+docRoot                 /home/example/htdocs/example.com
+enableGzip              1
+enableBr                1
+
+errorlog /srv/xp/var/log/extrapanel/sites/example-com/error.log {
+  useServer               0
+  logLevel                WARN
+  rollingSize             10M
+}
+accesslog /srv/xp/var/log/extrapanel/sites/example-com/access.log {
+  useServer               0
+  logFormat               "%h %l %u %t \"%r\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\""
+  keepDays                30
+  compressArchive         1
+}
+
+index {
+  useServer               0
+  indexFiles              index.php, index.html
+  autoIndex               0
+}
+
+context /.well-known/acme-challenge/ {
+  location                /srv/xp/var/lib/extrapanel/acme/.well-known/acme-challenge/
+  allowBrowse             1
+}
+extprocessor xp-php-example-com {
+  type                    fcgi
+  address                 uds://srv/xp/run/php/php7.4-fpm-example-com.sock
+  maxConns                20
+  initTimeout             60
+  retryTimeout            0
+  respBuffer              0
+  autoStart               0
+}
+scripthandler {
+  add                     fcgi:xp-php-example-com php
+}
+context / {
+  location                $DOC_ROOT/
+  allowBrowse             1
+}
+
+rewrite {
+  enable                  1
+  autoLoadHtaccess        1
+}
+
+vhssl {
+  keyFile                 /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem
+  certFile                /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem
+  certChain               1
+  sslProtocol             24
+  enableECDHE             1
+  renegProtection         1
+  sslSessionCache         1
+  sslSessionTickets       0
+  enableSpdy              15
+  enableQuic              0
+}
+

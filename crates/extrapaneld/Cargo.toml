@@ -1,0 +1,32 @@
+[package]
+name = "extrapaneld"
+description = "ExtraPanel root agent: executes a closed set of typed operations for the panel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Development only: also allow `--dev-tcp 127.0.0.1:PORT` instead of a unix socket.
+dev-tcp = ["xp-rpc/dev-tcp"]
+
+[dependencies]
+xp-core.workspace = true
+xp-rpc.workspace = true
+xp-webserver.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+base64.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+xp-core = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true

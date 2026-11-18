@@ -1,0 +1,35 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+http://example.com {
+    log {
+        output file /srv/xp/var/log/extrapanel/sites/example-com/access.log
+    }
+    request_body {
+        max_size 64MB
+    }
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        @xp_not_allowed not remote_ip 203.0.113.0/24 2001:db8::/32
+        respond @xp_not_allowed 403
+        @xp_denied remote_ip 203.0.113.66/32
+        respond @xp_denied 403
+        basic_auth "Staging area" {
+            import /srv/xp/etc/caddy/extrapanel/htpasswd/example-com
+        }
+        @xp_redirect0 path /old-page.html
+        redir @xp_redirect0 /new-page 301
+        @xp_redirect1 path /blog/*
+        redir @xp_redirect1 https://blog.example.com{uri} 308
+        root * /home/example/htdocs/example.com
+        encode zstd gzip
+        file_server
+    }
+}
+
+### htpasswd/example-com (mode 640)
+alice $2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+bob $2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+

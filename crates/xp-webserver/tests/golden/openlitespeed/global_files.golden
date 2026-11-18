@@ -1,0 +1,16 @@
+### main.conf (mode 644)
+# Managed by ExtraPanel. Include this file once from httpd_config.conf.
+listener xp-http {
+  address                 *:80
+  secure                  0
+}
+listener xp-https {
+  address                 *:443
+  secure                  1
+  keyFile                 /srv/xp/etc/extrapanel/ssl/default/privkey.pem
+  certFile                /srv/xp/etc/extrapanel/ssl/default/fullchain.pem
+  enableQuic              1
+}
+
+include /srv/xp/usr/local/lsws/conf/extrapanel/sites/*.conf
+

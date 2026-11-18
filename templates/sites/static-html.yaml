@@ -1,0 +1,5 @@
+id: static-html
+name: Static HTML
+category: static
+description: Plain HTML, CSS and JavaScript files.
+runtime: { type: static }

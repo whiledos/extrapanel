@@ -1,0 +1,72 @@
+# Managed by ExtraPanel. Site "{{ slug }}" ({{ id }}).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+# Needs: mod_rewrite, mod_headers, mod_expires, mod_ssl, mod_proxy, mod_proxy_fcgi, mod_proxy_http, mod_proxy_wstunnel, mod_remoteip, mod_http2.
+{% if ssl %}
+<VirtualHost *:80>
+    ServerName {{ primary }}
+{% if alias_line %}
+    ServerAlias {{ alias_line }}
+{% endif %}
+    CustomLog {{ log_dir }}/access.log combined
+    ErrorLog {{ log_dir }}/error.log
+
+    Alias /.well-known/acme-challenge/ {{ acme_root }}/.well-known/acme-challenge/
+    <Directory {{ acme_root }}/.well-known/acme-challenge/>
+        Require all granted
+    </Directory>
+{% if ssl.redirect_http %}
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+{% else %}
+
+{% include "body.conf.j2" %}
+{% endif %}
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName {{ primary }}
+{% if alias_line %}
+    ServerAlias {{ alias_line }}
+{% endif %}
+    CustomLog {{ log_dir }}/access.log combined
+    ErrorLog {{ log_dir }}/error.log
+    Protocols h2 http/1.1
+
+    SSLEngine on
+    SSLCertificateFile {{ ssl.cert }}
+    SSLCertificateKeyFile {{ ssl.key }}
+{% if ssl.modern %}
+    SSLProtocol -all +TLSv1.3
+{% else %}
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
+    SSLHonorCipherOrder off
+{% endif %}
+    SSLSessionTickets off
+{% if ssl.ocsp %}
+    SSLUseStapling on
+{% endif %}
+{% if ssl.hsts %}
+    Header always set Strict-Transport-Security "{{ ssl.hsts }}"
+{% endif %}
+{% if ssl.aop_ca %}
+    SSLCACertificateFile {{ ssl.aop_ca }}
+    SSLVerifyClient require
+{% endif %}
+
+{% include "body.conf.j2" %}
+</VirtualHost>
+{% else %}
+<VirtualHost *:80>
+    ServerName {{ primary }}
+{% if alias_line %}
+    ServerAlias {{ alias_line }}
+{% endif %}
+    CustomLog {{ log_dir }}/access.log combined
+    ErrorLog {{ log_dir }}/error.log
+
+{% include "body.conf.j2" %}
+</VirtualHost>
+{% endif %}

@@ -1,0 +1,13 @@
+[package]
+name = "xp-templates"
+description = "Site templates: YAML manifests that resolve to the neutral site model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+xp-core.workspace = true
+serde.workspace = true
+serde_yaml_ng = "0.10"

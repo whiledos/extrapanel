@@ -1,0 +1,43 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+# Needs: mod_rewrite, mod_headers, mod_expires, mod_ssl, mod_proxy, mod_proxy_fcgi, mod_proxy_http, mod_proxy_wstunnel, mod_remoteip, mod_http2.
+<VirtualHost *:80>
+    ServerName example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/error.log
+
+    Alias /.well-known/acme-challenge/ /srv/xp/var/lib/extrapanel/acme/.well-known/acme-challenge/
+    <Directory /srv/xp/var/lib/extrapanel/acme/.well-known/acme-challenge/>
+        Require all granted
+    </Directory>
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/error.log
+    Protocols h2 http/1.1
+
+    SSLEngine on
+    SSLCertificateFile /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem
+    SSLCertificateKeyFile /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
+    SSLHonorCipherOrder off
+    SSLSessionTickets off
+
+    LimitRequestBody 67108864
+
+    RewriteEngine On
+
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ - [R=503,L]
+    ErrorDocument 503 '<!doctype html><meta charset="utf-8"><title>Maintenance</title><h1>Under maintenance</h1><p>Please check back soon.</p>'
+    Header always set Retry-After "3600"
+</VirtualHost>
+

@@ -1,0 +1,389 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, ApiError, type Accepted } from "../lib/api";
+import { useI18n } from "../lib/i18n";
+import { can, useMe } from "../lib/session";
+import { Badge, Button, Card, ConfirmButton, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
+import { Empty, ListSkeleton } from "../ui/host";
+
+interface Zone {
+  id: string;
+  name: string;
+  kind: "local" | "cloudflare";
+  records: number;
+}
+
+interface Overview {
+  installed: boolean;
+  running: boolean;
+  zones: Zone[];
+  ipv4: string | null;
+  ipv6: string | null;
+  name_servers: string[];
+  cloudflare: boolean;
+}
+
+interface RecordRow {
+  id: string;
+  name: string;
+  rtype: string;
+  content: string;
+  ttl: number;
+  priority: number | null;
+  auto_site?: string | null;
+  proxied?: boolean;
+}
+
+const TYPES = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV", "CAA"] as const;
+
+export function Dns() {
+  const { t } = useI18n();
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const manage = can(me, "dns", "manage");
+  const [zoneId, setZoneId] = useState<string | null>(null);
+  const { data, isLoading } = useQuery({ queryKey: ["dns"], queryFn: () => api.get<Overview>("/dns") });
+  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
+
+  const zones = data?.zones ?? [];
+  const current = zones.find((z) => z.id === zoneId) ?? zones[0] ?? null;
+
+  const install = useMutation({
+    mutationFn: () => api.post<Accepted>("/stack/powerdns/install"),
+    onSuccess: () => {
+      toast("ok", t("host.started"));
+      void qc.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: fail,
+  });
+
+  return (
+    <div>
+      <PageHeader title={t("nav.dns")} description={t("desc.dns")} />
+      {data && !data.installed && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-2 border-line-strong p-4">
+          <p className="text-[13px]">{t("dns.not_installed")}</p>
+          {manage && (
+            <Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>
+              {t("dns.install")}
+            </Button>
+          )}
+        </div>
+      )}
+      {data?.installed && <p className="mb-6 text-[12px] text-muted">{t("dns.firewall_hint")}</p>}
+
+      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-10">
+          <Card title={t("dns.zones")}>
+            {isLoading ? (
+              <ListSkeleton />
+            ) : zones.length === 0 ? (
+              <Empty>{t("dns.no_zones")}</Empty>
+            ) : (
+              <ul className="divide-y divide-line">
+                {zones.map((z) => (
+                  <li key={z.id}>
+                    <button
+                      type="button"
+                      onClick={() => setZoneId(z.id)}
+                      aria-current={current?.id === z.id}
+                      className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-hover sm:px-2"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="font-mono text-[15px] font-semibold">{z.name}</span>
+                        {z.kind === "cloudflare" && <Badge>Cloudflare</Badge>}
+                        {current?.id === z.id && <Badge tone="accent">●</Badge>}
+                      </span>
+                      <span className="text-[12px] text-muted">{t("dns.records", { n: z.records })}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          {current && <Records zone={current} />}
+        </div>
+
+        <div className="space-y-10 lg:self-start">
+          {manage && <AddZone disabled={!data?.installed} />}
+          {data && manage && <ServerCard overview={data} />}
+          {data && manage && <CloudflareCard connected={data.cloudflare} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddZone({ disabled }: { disabled: boolean }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const create = useMutation({
+    mutationFn: () => api.post("/dns/zones", { name }),
+    onSuccess: () => {
+      setName("");
+      setError(null);
+      void qc.invalidateQueries({ queryKey: ["dns"] });
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : t("err.generic")),
+  });
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    create.mutate();
+  }
+  return (
+    <Card title={t("dns.add_zone")}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label={t("dns.zone_name")} hint={t("dns.zone_hint")} error={error}>
+          {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" placeholder="example.com" required invalid={!!error} />}
+        </Field>
+        <Button type="submit" variant="primary" loading={create.isPending} disabled={disabled || !name.trim()}>
+          {t("dns.add_zone")}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+/** The addresses new records point at, and the name servers new zones announce. */
+function ServerCard({ overview }: { overview: Overview }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [v4, setV4] = useState("");
+  const [v6, setV6] = useState("");
+  const [ns, setNs] = useState("");
+  useEffect(() => {
+    setV4(overview.ipv4 ?? "");
+    setV6(overview.ipv6 ?? "");
+    setNs(overview.name_servers.join(", "));
+  }, [overview]);
+  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
+  const save = useMutation({
+    mutationFn: () => api.put("/dns/settings", { ipv4: v4, ipv6: v6, name_servers: ns }),
+    onSuccess: () => {
+      toast("ok", t("dns.saved"));
+      void qc.invalidateQueries({ queryKey: ["dns"] });
+    },
+    onError: fail,
+  });
+  const detect = useMutation({
+    mutationFn: () => api.post<{ ipv4: string | null; ipv6: string | null }>("/dns/detect"),
+    onSuccess: (r) => {
+      if (r.ipv4) setV4(r.ipv4);
+      if (r.ipv6) setV6(r.ipv6);
+    },
+    onError: fail,
+  });
+  return (
+    <Card title={t("dns.server")} action={<Button size="sm" variant="ghost" loading={detect.isPending} onClick={() => detect.mutate()}>{t("dns.detect")}</Button>}>
+      <div className="space-y-4">
+        <Field label={t("dns.ipv4")}>{(id) => <Input id={id} value={v4} onChange={(e) => setV4(e.target.value)} className="font-mono" placeholder="203.0.113.7" />}</Field>
+        <Field label={t("dns.ipv6")}>{(id) => <Input id={id} value={v6} onChange={(e) => setV6(e.target.value)} className="font-mono" placeholder="2001:db8::7" />}</Field>
+        <Field label={t("dns.ns")} hint={t("dns.ns_hint")}>{(id) => <Input id={id} value={ns} onChange={(e) => setNs(e.target.value)} className="font-mono" placeholder="ns1.example.com" />}</Field>
+        <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
+          {t("common.save")}
+        </Button>
+        <p className="text-[12px] text-muted">{t("dns.server_hint")}</p>
+      </div>
+    </Card>
+  );
+}
+
+function Records({ zone }: { zone: Zone }) {
+  const { t } = useI18n();
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const write = can(me, "dns", "write");
+  const { data, isLoading } = useQuery({ queryKey: ["dns", "records", zone.id], queryFn: () => api.get<RecordRow[]>(`/dns/zones/${zone.id}/records`) });
+  const [form, setForm] = useState({ name: "", type: "A", content: "", priority: "", ttl: "", proxied: false });
+  const cf = zone.kind === "cloudflare";
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["dns"] });
+  };
+  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
+  const needsPriority = form.type === "MX" || form.type === "SRV";
+
+  const add = useMutation({
+    mutationFn: () =>
+      api.post(`/dns/zones/${zone.id}/records`, {
+        name: form.name.trim() || "@",
+        type: form.type,
+        content: form.content,
+        priority: needsPriority && form.priority ? Number(form.priority) : undefined,
+        ttl: form.ttl ? Number(form.ttl) : undefined,
+        proxied: cf && form.proxied ? true : undefined,
+      }),
+    onSuccess: () => {
+      setForm({ ...form, name: "", content: "", priority: "" });
+      setError(null);
+      refresh();
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : t("err.generic")),
+  });
+  const remove = useMutation({ mutationFn: (id: string) => api.request("DELETE", `/dns/zones/${zone.id}/records/${id}`), onSuccess: refresh, onError: fail });
+  const purge = useMutation({ mutationFn: () => api.post(`/dns/zones/${zone.id}/purge`), onSuccess: () => toast("ok", t("dns.purged")), onError: fail });
+  const dropZone = useMutation({ mutationFn: () => api.request("DELETE", `/dns/zones/${zone.id}`), onSuccess: refresh, onError: fail });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    add.mutate();
+  }
+  const select = "h-8 rounded-md border border-line bg-raised px-2 text-[13px]";
+
+  return (
+    <Card
+      title={<span className="font-mono">{zone.name}</span>}
+      action={
+        <span className="flex gap-1">
+          {cf && write && (
+            <Button size="sm" variant="ghost" loading={purge.isPending} onClick={() => purge.mutate()}>
+              {t("dns.purge")}
+            </Button>
+          )}
+          {can(me, "dns", "manage") && (
+            <ConfirmButton size="sm" variant="ghost" armedLabel={` — ${t("host.sure")}`} onConfirm={() => dropZone.mutate()}>
+              {cf ? t("dns.forget_zone") : t("dns.delete_zone")}
+            </ConfirmButton>
+          )}
+        </span>
+      }
+    >
+      {isLoading ? (
+        <ListSkeleton />
+      ) : !data || data.length === 0 ? (
+        <Empty>{t("dns.no_records")}</Empty>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-left text-[13px]">
+            <thead>
+              <tr className="text-[11px] uppercase tracking-wide text-muted">
+                <th className="py-2 pr-3 font-medium">{t("dns.name")}</th>
+                <th className="py-2 pr-3 font-medium">{t("dns.type")}</th>
+                <th className="py-2 pr-3 font-medium">{t("dns.content")}</th>
+                <th className="py-2 pr-3 font-medium">{t("dns.ttl")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {data.map((r) => (
+                <tr key={r.id}>
+                  <td className="py-2 pr-3"><Mono>{r.name}</Mono></td>
+                  <td className="py-2 pr-3">
+                    <Badge>{r.rtype}</Badge>
+                    {r.proxied && <Badge tone="accent" className="ml-1">{t("dns.proxied")}</Badge>}
+                  </td>
+                  <td className="max-w-[20rem] truncate py-2 pr-3">
+                    <Mono>{r.priority !== null ? `${r.priority} ` : ""}{r.content}</Mono>
+                    {r.auto_site && <span className="ml-2 text-[11px] text-muted">{t("dns.auto")}</span>}
+                  </td>
+                  <td className="py-2 pr-3 text-muted">{r.ttl === 1 ? t("dns.auto_ttl") : r.ttl}</td>
+                  <td className="py-2 text-right">
+                    {write && (
+                      <ConfirmButton size="sm" variant="ghost" armedLabel={` — ${t("host.sure")}`} onConfirm={() => remove.mutate(r.id)}>
+                        {t("host.delete")}
+                      </ConfirmButton>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {write && (
+        <form onSubmit={submit} className="mt-6 grid gap-3 border-t border-line pt-4 sm:grid-cols-[9rem_6rem_minmax(0,1fr)]">
+          <Field label={t("dns.name")} hint={t("dns.name_hint")}>
+            {(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="font-mono" placeholder="@" />}
+          </Field>
+          <Field label={t("dns.type")}>
+            {(id) => (
+              <select id={id} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={select}>
+                {TYPES.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label={t("dns.content")} error={error}>
+            {(id) => <Input id={id} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} className="font-mono" required invalid={!!error} />}
+          </Field>
+          {needsPriority && (
+            <Field label={t("dns.priority")}>
+              {(id) => <Input id={id} type="number" min={0} max={65535} value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} required />}
+            </Field>
+          )}
+          <Field label={t("dns.ttl")} optional={t("common.optional")}>
+            {(id) => <Input id={id} type="number" min={60} max={86400} value={form.ttl} onChange={(e) => setForm({ ...form, ttl: e.target.value })} placeholder="3600" />}
+          </Field>
+          {cf && (
+            <label className="flex items-center gap-2 self-end pb-2 text-[13px]">
+              <input type="checkbox" checked={form.proxied} onChange={(e) => setForm({ ...form, proxied: e.target.checked })} className="accent-[var(--accent)]" />
+              {t("dns.proxy")}
+            </label>
+          )}
+          <div className="flex items-end">
+            <Button type="submit" variant="primary" loading={add.isPending}>
+              {t("dns.add_record")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+/** Connects a Cloudflare account and brings its zones under the panel's DNS section. */
+function CloudflareCard({ connected }: { connected: boolean }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [token, setToken] = useState("");
+  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["dns"] });
+  const zones = useQuery({ queryKey: ["dns", "cloudflare", "zones"], queryFn: () => api.get<{ id: string; name: string; imported: boolean }[]>("/dns/cloudflare/zones"), enabled: connected, retry: false });
+  const connect = useMutation({
+    mutationFn: () => api.put("/dns/cloudflare", { token: token.trim() }),
+    onSuccess: () => {
+      setToken("");
+      refresh();
+    },
+    onError: fail,
+  });
+  const disconnect = useMutation({ mutationFn: () => api.request("DELETE", "/dns/cloudflare"), onSuccess: refresh, onError: fail });
+  const importZone = useMutation({ mutationFn: (id: string) => api.post("/dns/cloudflare/zones", { id }), onSuccess: refresh, onError: fail });
+
+  return (
+    <Card title="Cloudflare" action={connected && <Badge tone="ok">{t("dns.connected")}</Badge>}>
+      {connected ? (
+        <div className="space-y-3">
+          {(zones.data ?? []).filter((z) => !z.imported).map((z) => (
+            <div key={z.id} className="flex items-center justify-between gap-3 text-[13px]">
+              <Mono>{z.name}</Mono>
+              <Button size="sm" loading={importZone.isPending && importZone.variables === z.id} onClick={() => importZone.mutate(z.id)}>
+                {t("dns.import")}
+              </Button>
+            </div>
+          ))}
+          <ConfirmButton size="sm" variant="ghost" armedLabel={` — ${t("host.sure")}`} onConfirm={() => disconnect.mutate()}>
+            {t("dns.disconnect")}
+          </ConfirmButton>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <Field label={t("dns.cf_token")} hint={t("dns.cf_token_hint")}>
+            {(id) => <Input id={id} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} className="font-mono" />}
+          </Field>
+          <Button variant="primary" disabled={token.trim().length < 20} loading={connect.isPending} onClick={() => connect.mutate()}>
+            {t("dns.connect")}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}

@@ -1,0 +1,67 @@
+# Builds, packages and signs a release when a version tag is pushed.
+# NOT yet run on a real runner; check the zig/musl cross-build once.
+#
+# Required secret:  XP_SIGNING_KEY   contents of the Ed25519 private key made by
+#                                    scripts/gen-signing-key.sh (its public half
+#                                    is embedded in scripts/install.sh)
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          # the tag must match the workspace version, so `xp version` never lies
+          grep -q "^version = \"$VERSION\"" Cargo.toml
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the web UI (embedded into the panel binary)
+        working-directory: web
+        run: npm ci && npm run build
+
+      - name: Toolchain and cross compiler
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+          pip install --user ziglang
+          cargo install --locked cargo-zigbuild
+
+      - name: Tests
+        run: cargo test --workspace
+
+      - name: Build static binaries
+        run: |
+          for pair in "amd64 x86_64-unknown-linux-musl" "arm64 aarch64-unknown-linux-musl"; do
+            set -- $pair
+            cargo zigbuild --release --target "$2" -p extrapanel -p extrapaneld -p xp
+            mkdir -p "bins/$1"
+            cp "target/$2/release/"{extrapanel,extrapaneld,xp} "bins/$1/"
+          done
+
+      - name: Package and sign
+        env:
+          XP_SIGNING_KEY: ${{ secrets.XP_SIGNING_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$XP_SIGNING_KEY" > "$RUNNER_TEMP/release.key"
+          XP_SIGNING_KEY_FILE="$RUNNER_TEMP/release.key" bash scripts/make-release.sh "$VERSION" bins "release/$VERSION"
+          rm -f "$RUNNER_TEMP/release.key"
+          echo "$VERSION" > release/latest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ env.VERSION }}
+          path: release/
+      # Publishing to https://get.extrapanel.com/releases/<version>/ (and updating
+      # releases/<channel>/latest) is a separate, deliberate step.

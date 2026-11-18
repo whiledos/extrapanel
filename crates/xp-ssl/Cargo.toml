@@ -1,0 +1,15 @@
+[package]
+name = "xp-ssl"
+description = "Certificate validation and generation for ExtraPanel sites"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+xp-core.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rcgen = { workspace = true, default-features = false, features = ["ring", "pem"] }
+x509-parser = "0.18"
+serde.workspace = true

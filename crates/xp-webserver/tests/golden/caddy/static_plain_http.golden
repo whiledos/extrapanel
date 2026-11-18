@@ -1,0 +1,20 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+http://example.com {
+    log {
+        output file /srv/xp/var/log/extrapanel/sites/example-com/access.log
+    }
+    request_body {
+        max_size 64MB
+    }
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        root * /home/example/htdocs/example.com
+        encode zstd gzip
+        file_server
+    }
+}
+

@@ -1,0 +1,46 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+http://example.com, http://example.org, http://*.cdn.example.com, http://www.example.com {
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        redir https://{host}{uri} permanent
+    }
+}
+
+https://example.com, https://example.org, https://*.cdn.example.com, https://www.example.com {
+    tls /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem {
+    }
+    log {
+        output file /srv/xp/var/log/extrapanel/sites/example-com/access.log
+    }
+    request_body {
+        max_size 64MB
+    }
+    header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        @xp_assets path *.css *.js *.mjs *.png *.jpg *.jpeg *.gif *.webp *.avif *.svg *.ico *.woff *.woff2
+        header @xp_assets Cache-Control "public, max-age=2592000"
+        root * /home/example/htdocs/example.com
+        encode zstd gzip
+        try_files {path} /index.html
+        file_server
+    }
+}
+
+http://www.example.com {
+    redir https://example.com{uri} permanent
+}
+
+https://www.example.com {
+    tls /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem {
+    }
+    redir https://example.com{uri} permanent
+}
+

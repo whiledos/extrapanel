@@ -1,0 +1,46 @@
+[package]
+name = "extrapanel"
+description = "ExtraPanel web panel and API (unprivileged)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Development only: lets the panel reach a `tcp:` agent endpoint.
+dev-tcp = ["xp-rpc/dev-tcp"]
+
+[dependencies]
+xp-core.workspace = true
+xp-rpc.workspace = true
+xp-store.workspace = true
+xp-auth.workspace = true
+xp-jobs.workspace = true
+xp-templates = { path = "../xp-templates" }
+xp-ssl = { path = "../xp-ssl" }
+xp-webserver.workspace = true
+tokio.workspace = true
+axum.workspace = true
+axum-server = { workspace = true, features = ["tls-rustls-ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rcgen = { workspace = true, default-features = false, features = ["ring", "pem"] }
+tower-http.workspace = true
+rust-embed.workspace = true
+sysinfo.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+
+[dev-dependencies]
+extrapaneld = { path = "../extrapaneld" }
+xp-rpc = { workspace = true, features = ["dev-tcp"] }
+tempfile.workspace = true
+totp-rs.workspace = true
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

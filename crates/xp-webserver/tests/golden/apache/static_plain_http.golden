@@ -1,0 +1,26 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+# Needs: mod_rewrite, mod_headers, mod_expires, mod_ssl, mod_proxy, mod_proxy_fcgi, mod_proxy_http, mod_proxy_wstunnel, mod_remoteip, mod_http2.
+<VirtualHost *:80>
+    ServerName example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/error.log
+
+    LimitRequestBody 67108864
+
+    DocumentRoot /home/example/htdocs/example.com
+    <Directory /home/example/htdocs/example.com>
+        Options -Indexes -MultiViews +SymLinksIfOwnerMatch
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.html index.htm
+    </Directory>
+    <DirectoryMatch "/\.(?!well-known)">
+        Require all denied
+    </DirectoryMatch>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</VirtualHost>
+

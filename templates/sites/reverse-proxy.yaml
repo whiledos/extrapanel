@@ -1,0 +1,9 @@
+id: reverse-proxy
+name: Reverse proxy
+category: infrastructure
+description: Forward a domain to another host and port.
+runtime: { type: proxy }
+inputs:
+  - { key: upstream_host, type: string, label: Upstream host, default: "127.0.0.1" }
+  - { key: upstream_port, type: port, label: Upstream port }
+  - { key: websocket, type: bool, label: WebSocket support, default: "true" }

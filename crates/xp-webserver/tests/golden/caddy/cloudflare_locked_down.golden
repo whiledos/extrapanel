@@ -1,0 +1,43 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+http://example.com {
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        redir https://{host}{uri} permanent
+    }
+}
+
+https://example.com {
+    tls /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem {
+        client_auth {
+            mode require_and_verify
+            trusted_ca_cert_file /srv/xp/etc/extrapanel/ssl/cloudflare-origin-pull-ca.pem
+        }
+    }
+    log {
+        output file /srv/xp/var/log/extrapanel/sites/example-com/access.log
+    }
+    request_body {
+        max_size 64MB
+    }
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        @xp_not_cloudflare not remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+        respond @xp_not_cloudflare 403
+        @xp_bad_bot header_regexp User-Agent (?i)(AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|Bytespider|zgrab|masscan|sqlmap|nikto)
+        respond @xp_bad_bot 403
+        root * /home/example/htdocs/example.com
+        encode zstd gzip
+        php_fastcgi unix//srv/xp/run/php/php8.4-fpm-example-com.sock {
+            try_files {path} {path}/index.php /index.php
+        }
+        file_server
+    }
+}
+

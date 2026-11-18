@@ -1,0 +1,11 @@
+### main.conf (mode 644)
+# Managed by ExtraPanel. Include this file once from apache2.conf.
+IncludeOptional /srv/xp/etc/apache2/extrapanel/http.d/*.conf
+IncludeOptional /srv/xp/etc/apache2/extrapanel/sites/*.conf
+
+### http.d/00-extrapanel.conf (mode 644)
+# Managed by ExtraPanel: server-wide hardening.
+ServerTokens Prod
+ServerSignature Off
+TraceEnable Off
+

@@ -1,0 +1,48 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+# Needs: mod_rewrite, mod_headers, mod_expires, mod_ssl, mod_proxy, mod_proxy_fcgi, mod_proxy_http, mod_proxy_wstunnel, mod_remoteip, mod_http2.
+<VirtualHost *:80>
+    ServerName example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/error.log
+
+    LimitRequestBody 67108864
+
+    <Location "/">
+        <RequireAll>
+            Require ip 203.0.113.0/24 2001:db8::/32
+            Require not ip 203.0.113.66/32
+            Require valid-user
+        </RequireAll>
+        AuthType Basic
+        AuthName "Staging area"
+        AuthUserFile /srv/xp/etc/apache2/extrapanel/htpasswd/example-com
+    </Location>
+    <Location "/.well-known/acme-challenge/">
+        Require all granted
+    </Location>
+
+    RedirectMatch 301 "^(/old-page\.html)$" "/new-page"
+
+    RedirectMatch 308 "^(/blog/.*)$" "https://blog.example.com$1"
+
+    DocumentRoot /home/example/htdocs/example.com
+    <Directory /home/example/htdocs/example.com>
+        Options -Indexes -MultiViews +SymLinksIfOwnerMatch
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.html index.htm
+    </Directory>
+    <DirectoryMatch "/\.(?!well-known)">
+        Require all denied
+    </DirectoryMatch>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</VirtualHost>
+
+### htpasswd/example-com (mode 640)
+alice:$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+bob:$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+

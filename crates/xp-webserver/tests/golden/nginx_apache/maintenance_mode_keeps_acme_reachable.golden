@@ -1,0 +1,69 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com;
+    access_log /srv/xp/var/log/extrapanel/sites/example-com/access.log;
+    error_log /srv/xp/var/log/extrapanel/sites/example-com/error.log;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /srv/xp/var/lib/extrapanel/acme;
+        default_type text/plain;
+        auth_basic off;
+        allow all;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name example.com;
+    access_log /srv/xp/var/log/extrapanel/sites/example-com/access.log;
+    error_log /srv/xp/var/log/extrapanel/sites/example-com/error.log;
+
+    ssl_certificate /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem;
+    ssl_certificate_key /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:xp_ssl:10m;
+    ssl_session_tickets off;
+
+    client_max_body_size 64m;
+
+    location / {
+        default_type text/html;
+        add_header Retry-After 3600 always;
+        return 503 '<!doctype html><meta charset="utf-8"><title>Maintenance</title><h1>Under maintenance</h1><p>Please check back soon.</p>';
+    }
+}
+
+### apache/sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001, Apache backend behind nginx). Do not edit.
+# Needs: mod_rewrite, mod_headers, mod_expires, mod_proxy_fcgi, mod_remoteip.
+<VirtualHost 127.0.0.1:8080>
+    ServerName example.com
+    DocumentRoot /home/example/htdocs/example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/backend-access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/backend-error.log
+    RemoteIPHeader X-Forwarded-For
+    RemoteIPInternalProxy 127.0.0.1
+    SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on
+    LimitRequestBody 67108864
+
+    <Directory /home/example/htdocs/example.com>
+        AllowOverride All
+        Options +FollowSymLinks -Indexes
+        Require all granted
+    </Directory>
+</VirtualHost>
+

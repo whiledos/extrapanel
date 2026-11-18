@@ -1,0 +1,81 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/xp-core",
+    "crates/xp-rpc",
+    "crates/xp-store",
+    "crates/xp-auth",
+    "crates/xp-jobs",
+    "crates/xp-webserver",
+    "crates/extrapaneld",
+    "crates/extrapanel",
+    "crates/xp",
+    "crates/xp-templates",
+    "crates/xp-ssl",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+license = "LicenseRef-Proprietary"
+
+[workspace.dependencies]
+# internal
+xp-core = { path = "crates/xp-core" }
+xp-rpc = { path = "crates/xp-rpc" }
+xp-store = { path = "crates/xp-store" }
+xp-auth = { path = "crates/xp-auth" }
+xp-jobs = { path = "crates/xp-jobs" }
+xp-webserver = { path = "crates/xp-webserver" }
+
+# async / web
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "fs", "sync", "time", "signal", "process"] }
+axum = { version = "0.8", features = ["ws", "macros"] }
+axum-server = "0.9"
+tower-http = { version = "0.7", features = ["trace", "compression-gzip", "set-header"] }
+futures-util = "0.3"
+async-trait = "0.1"
+
+# data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+
+# crypto / auth
+argon2 = "0.6"
+chacha20poly1305 = { version = "0.11", features = ["alloc"] }
+totp-rs = { version = "6", features = ["otpauth", "gen_secret"] }
+sha2 = "0.11"
+subtle = "2"
+getrandom = "0.4"
+base64 = "0.23"
+hex = "0.4"
+rcgen = "0.14"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+# misc
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+clap = { version = "4", features = ["derive", "env"] }
+uuid = { version = "1", features = ["v7"] }
+regex = "1"
+ipnet = { version = "2", features = ["serde"] }
+minijinja = { version = "3", features = ["serde"] }
+rust-embed = { version = "8", features = ["mime-guess", "include-exclude"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
+utoipa = "6"
+tempfile = "3"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"

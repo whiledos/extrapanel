@@ -1,0 +1,8 @@
+id: symfony
+name: Symfony
+category: php
+description: Symfony application; document root is the public/ directory.
+runtime: { type: php, version: "8.3", front_controller: true }
+docroot: public
+inputs:
+  - { key: php_version, type: select, label: PHP version, options: ["8.2", "8.3", "8.4"], default: "8.3" }

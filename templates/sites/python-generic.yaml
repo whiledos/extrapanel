@@ -1,0 +1,12 @@
+id: python-generic
+name: Python (WSGI/ASGI)
+category: python
+description: A Python web app served by gunicorn or uvicorn on a local port.
+runtime: { type: python, version: "3.12" }
+inputs:
+  - { key: port, type: port, auto: true }
+  - { key: start_command, type: string, label: Start command, default: "gunicorn app:app -b 127.0.0.1:{{port}}" }
+build: ["pip install -r requirements.txt"]
+start: "{{start_command}}"
+proxy: { upstream: "127.0.0.1:{{port}}", websocket: false }
+healthcheck: { path: "/", timeout: 10s }

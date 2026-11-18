@@ -1,0 +1,46 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com;
+    access_log /srv/xp/var/log/extrapanel/sites/example-com/access.log;
+    error_log /srv/xp/var/log/extrapanel/sites/example-com/error.log;
+
+    client_max_body_size 64m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $xp_connection_upgrade;
+        proxy_read_timeout 60s;
+    }
+}
+
+### apache/sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001, Apache backend behind nginx). Do not edit.
+# Needs: mod_rewrite, mod_headers, mod_expires, mod_proxy_fcgi, mod_remoteip.
+<VirtualHost 127.0.0.1:8080>
+    ServerName example.com
+    DocumentRoot /home/example/htdocs/example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/backend-access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/backend-error.log
+    RemoteIPHeader X-Forwarded-For
+    RemoteIPInternalProxy 127.0.0.1
+    SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on
+    LimitRequestBody 67108864
+
+    <Directory /home/example/htdocs/example.com>
+        AllowOverride All
+        Options +FollowSymLinks -Indexes
+        Require all granted
+    </Directory>
+</VirtualHost>
+

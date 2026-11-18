@@ -1,0 +1,12 @@
+id: node-generic
+name: Node.js
+category: nodejs
+description: Any Node.js app listening on a local port.
+runtime: { type: node, version: "22" }
+inputs:
+  - { key: port, type: port, auto: true }
+  - { key: start_command, type: string, label: Start command, default: "npm run start" }
+build: ["npm ci"]
+start: "{{start_command}}"
+proxy: { upstream: "127.0.0.1:{{port}}", websocket: true }
+healthcheck: { path: "/", timeout: 10s }

@@ -1,0 +1,42 @@
+[Unit]
+Description=ExtraPanel web panel
+Documentation=https://extrapanel.com/docs
+After=network.target extrapaneld.service
+Wants=extrapaneld.service
+
+[Service]
+Type=simple
+ExecStart=/opt/extrapanel/current/extrapanel
+Restart=on-failure
+RestartSec=2
+User=extrapanel
+Group=extrapanel
+WorkingDirectory=/var/lib/extrapanel
+UMask=0077
+
+# The panel serves the network, so it is sandboxed as tightly as possible.
+# It never needs root: everything privileged goes through the agent socket.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/lib/extrapanel
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

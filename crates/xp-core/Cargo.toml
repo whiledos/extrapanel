@@ -1,0 +1,20 @@
+[package]
+name = "xp-core"
+description = "ExtraPanel shared models: neutral site model, errors, paths, config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Exposes `site::fixtures` to other crates' tests.
+test-util = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+ipnet.workspace = true

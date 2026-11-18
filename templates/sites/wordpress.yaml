@@ -1,0 +1,7 @@
+id: wordpress
+name: WordPress
+category: php
+description: WordPress with pretty permalinks.
+runtime: { type: php, version: "8.3", front_controller: true }
+inputs:
+  - { key: php_version, type: select, label: PHP version, options: ["8.1", "8.2", "8.3", "8.4"], default: "8.3" }

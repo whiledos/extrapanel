@@ -1,0 +1,50 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+http://example.com {
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        redir https://{host}{uri} permanent
+    }
+}
+
+https://example.com {
+    tls /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem {
+        protocols tls1.3
+    }
+    log {
+        output file /srv/xp/var/log/extrapanel/sites/example-com/access.log
+    }
+    request_body {
+        max_size 256MB
+    }
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        root * /home/example/htdocs/example.com
+        encode zstd gzip
+        php_fastcgi unix//srv/xp/run/php/php8.3-fpm-example-com.sock {
+            try_files {path} {path}/index.php /index.php
+        }
+        file_server
+    }
+    handle_errors {
+        @xp_error404 expression {err.status_code} == 404
+        handle @xp_error404 {
+            root * /home/example/htdocs/example.com
+            rewrite * /404.html
+            file_server
+        }
+        @xp_error503 expression {err.status_code} == 503
+        handle @xp_error503 {
+            root * /home/example/htdocs/example.com
+            rewrite * /errors/503.html
+            file_server
+        }
+    }
+}
+

@@ -1,0 +1,8 @@
+id: redirect
+name: Redirect only
+category: infrastructure
+description: Send every request to another URL.
+runtime: { type: redirect }
+inputs:
+  - { key: target, type: string, label: "Target URL, e.g. https://example.com{uri}" }
+  - { key: code, type: select, label: Status code, options: ["301", "302", "307", "308"], default: "301" }

@@ -1,0 +1,71 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit.
+vhTemplate xp-example-com {
+  templateFile            /srv/xp/usr/local/lsws/conf/extrapanel/templates/example-com.conf
+  listeners               xp-http
+  member example-com {
+    vhDomain                example.com
+    vhRoot                  /home/example/htdocs/example.com
+  }
+}
+
+### templates/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+docRoot                 /home/example/htdocs/example.com
+enableGzip              1
+enableBr                1
+
+errorlog /srv/xp/var/log/extrapanel/sites/example-com/error.log {
+  useServer               0
+  logLevel                WARN
+  rollingSize             10M
+}
+accesslog /srv/xp/var/log/extrapanel/sites/example-com/access.log {
+  useServer               0
+  logFormat               "%h %l %u %t \"%r\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\""
+  keepDays                30
+  compressArchive         1
+}
+
+index {
+  useServer               0
+  indexFiles              index.php, index.html
+  autoIndex               0
+}
+accessControl {
+  allow                   203.0.113.0/24, 2001:db8::/32
+  deny                    203.0.113.66/32
+}
+realm xp-example-com {
+  userDB {
+    location                /srv/xp/usr/local/lsws/conf/extrapanel/htpasswd/example-com
+    maxCacheSize            200
+    cacheTimeout            60
+  }
+}
+
+context /.well-known/acme-challenge/ {
+  location                /srv/xp/var/lib/extrapanel/acme/.well-known/acme-challenge/
+  allowBrowse             1
+}
+context / {
+  location                $DOC_ROOT/
+  allowBrowse             1
+  realm                   xp-example-com
+  authName                Staging area
+  required                valid-user
+}
+
+rewrite {
+  enable                  1
+  autoLoadHtaccess        1
+  rules                   <<<END_rules
+RewriteRule ^(/old-page\.html)$ /new-page [R=301,L]
+RewriteRule ^(/blog/.*)$ https://blog.example.com$1 [R=308,L]
+END_rules
+}
+
+### htpasswd/example-com (mode 640)
+alice:$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+bob:$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+

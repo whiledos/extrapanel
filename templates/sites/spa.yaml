@@ -1,0 +1,5 @@
+id: spa
+name: Single-page app
+category: static
+description: Static files with fallback to index.html (React, Vue, Svelte builds).
+runtime: { type: static, spa_fallback: true }

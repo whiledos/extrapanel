@@ -1,0 +1,123 @@
+    LimitRequestBody {{ max_body_bytes }}
+{% if waf %}
+    SecRuleEngine {{ waf }}
+{% endif %}
+{% if cf_realip %}
+
+    RemoteIPHeader CF-Connecting-IP
+{% for r in cf_ranges %}
+    RemoteIPTrustedProxy {{ r }}
+{% endfor %}
+{% endif %}
+{% if rewrite %}
+
+    RewriteEngine On
+{% endif %}
+{% if www_redirect %}
+    RewriteCond %{HTTP_HOST} ={{ www_redirect.from }} [NC]
+    RewriteRule ^ %{REQUEST_SCHEME}://{{ www_redirect.to }}%{REQUEST_URI} [R=301,L]
+{% endif %}
+{% if block_bots %}
+
+    BrowserMatchNoCase "(?:AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|Bytespider|zgrab|masscan|sqlmap|nikto)" xp_bad_bot
+{% endif %}
+{% if has_access %}
+
+    <Location "/">
+        <RequireAll>
+{% if not positive %}
+            Require all granted
+{% endif %}
+{% if allow %}
+            Require ip {{ allow | join(" ") }}
+{% endif %}
+{% for net in deny %}
+            Require not ip {{ net }}
+{% endfor %}
+{% if cf_only %}
+            Require ip {{ cf_ranges | join(" ") }}
+{% endif %}
+{% if basic_auth %}
+            Require valid-user
+{% endif %}
+{% if block_bots %}
+            Require not env xp_bad_bot
+{% endif %}
+        </RequireAll>
+{% if basic_auth %}
+        AuthType Basic
+        AuthName "{{ basic_auth.realm }}"
+        AuthUserFile {{ basic_auth.file }}
+{% endif %}
+    </Location>
+    <Location "/.well-known/acme-challenge/">
+        Require all granted
+    </Location>
+{% endif %}
+{% if maintenance %}
+
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ - [R=503,L]
+    ErrorDocument 503 '<!doctype html><meta charset="utf-8"><title>Maintenance</title><h1>Under maintenance</h1><p>Please check back soon.</p>'
+    Header always set Retry-After "3600"
+{% else %}
+{% for p in error_pages %}
+
+    ErrorDocument {{ p.code }} {{ p.page }}
+{% endfor %}
+{% for r in redirects %}
+
+    RedirectMatch {{ r.code }} "{{ r.pattern }}" "{{ r.to }}"
+{% endfor %}
+{% if backend.kind == "static" or backend.kind == "php" %}
+
+    DocumentRoot {{ docroot }}
+    <Directory {{ docroot }}>
+        Options {% if backend.autoindex %}+Indexes{% else %}-Indexes{% endif %} -MultiViews +SymLinksIfOwnerMatch
+        AllowOverride All
+        Require all granted
+{% if backend.kind == "php" %}
+        DirectoryIndex index.php index.html
+{% else %}
+        DirectoryIndex index.html index.htm
+{% endif %}
+{% if backend.fallback %}
+        FallbackResource {{ backend.fallback }}
+{% endif %}
+    </Directory>
+    <DirectoryMatch "/\.(?!well-known)">
+        Require all denied
+    </DirectoryMatch>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+{% if assets_days %}
+    <FilesMatch "\.(?:css|js|mjs|jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp4|webm|pdf)$">
+        ExpiresActive On
+        ExpiresDefault "access plus {{ assets_days }} days"
+    </FilesMatch>
+{% endif %}
+{% endif %}
+{% if backend.kind == "php" %}
+    <FilesMatch "\.php$">
+        SetHandler "proxy:unix:{{ backend.socket }}|fcgi://localhost"
+    </FilesMatch>
+{% elif backend.kind == "proxy" %}
+
+{% if backend.tls %}
+    SSLProxyEngine on
+{% endif %}
+    ProxyPreserveHost {% if backend.preserve_host %}On{% else %}Off{% endif %}
+
+    RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+{% if backend.websocket %}
+    RewriteCond %{HTTP:Upgrade} =websocket [NC]
+    RewriteRule ^/?(.*) {{ backend.ws_upstream }}/$1 [P,L]
+{% endif %}
+    ProxyPass / {{ backend.upstream }}/
+    ProxyPassReverse / {{ backend.upstream }}/
+{% elif backend.kind == "redirect" %}
+
+    RedirectMatch {{ backend.code }} "^(.*)$" "{{ backend.to }}"
+{% endif %}
+{% endif %}

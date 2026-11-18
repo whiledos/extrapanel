@@ -1,0 +1,60 @@
+# Continuous integration. Forgejo Actions uses GitHub-Actions syntax; change
+# `runs-on` to the label of your runner. NOT yet run on a real runner.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace
+      # The unix-socket transport and the root agent only run on Linux, so this
+      # job is where they are actually exercised.
+      - name: Agent transport over a unix socket
+        run: cargo test -p xp-rpc -p extrapaneld
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signing tools and installer verification
+        run: bash tests/installer.sh
+
+  # Nginx configs are only syntax-checked by golden tests; this runs the real
+  # `nginx -t` over every golden scenario.
+  nginx-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y nginx
+      - name: nginx -t on rendered configs
+        run: bash tests/nginx-syntax.sh

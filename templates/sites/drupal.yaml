@@ -1,0 +1,8 @@
+id: drupal
+name: Drupal
+category: php
+description: Drupal; document root is the web/ directory.
+runtime: { type: php, version: "8.3", front_controller: true }
+docroot: web
+inputs:
+  - { key: php_version, type: select, label: PHP version, options: ["8.2", "8.3", "8.4"], default: "8.3" }

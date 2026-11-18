@@ -1,0 +1,31 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel (site 0191a1de-0000-7000-8000-000000000001). Do not edit: changes are overwritten.
+http://example.com {
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        redir https://{host}{uri} permanent
+    }
+}
+
+https://example.com {
+    tls /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem {
+    }
+    log {
+        output file /srv/xp/var/log/extrapanel/sites/example-com/access.log
+    }
+    request_body {
+        max_size 64MB
+    }
+    handle /.well-known/acme-challenge/* {
+        root * /srv/xp/var/lib/extrapanel/acme
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3000 {
+        }
+    }
+}
+

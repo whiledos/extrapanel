@@ -1,0 +1,12 @@
+id: django
+name: Django
+category: python
+description: Django served by gunicorn on a local port.
+runtime: { type: python, version: "3.12" }
+inputs:
+  - { key: port, type: port, auto: true }
+  - { key: wsgi_module, type: string, label: WSGI module, default: "config.wsgi:application" }
+build: ["pip install -r requirements.txt"]
+start: "gunicorn {{wsgi_module}} -b 127.0.0.1:{{port}}"
+proxy: { upstream: "127.0.0.1:{{port}}", websocket: false }
+healthcheck: { path: "/", timeout: 10s }

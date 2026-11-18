@@ -1,0 +1,92 @@
+### sites/example-com.conf (mode 644)
+# Managed by ExtraPanel. Site "example-com" (0191a1de-0000-7000-8000-000000000001).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+# Needs: mod_rewrite, mod_headers, mod_expires, mod_ssl, mod_proxy, mod_proxy_fcgi, mod_proxy_http, mod_proxy_wstunnel, mod_remoteip, mod_http2.
+<VirtualHost *:80>
+    ServerName example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/error.log
+
+    Alias /.well-known/acme-challenge/ /srv/xp/var/lib/extrapanel/acme/.well-known/acme-challenge/
+    <Directory /srv/xp/var/lib/extrapanel/acme/.well-known/acme-challenge/>
+        Require all granted
+    </Directory>
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName example.com
+    CustomLog /srv/xp/var/log/extrapanel/sites/example-com/access.log combined
+    ErrorLog /srv/xp/var/log/extrapanel/sites/example-com/error.log
+    Protocols h2 http/1.1
+
+    SSLEngine on
+    SSLCertificateFile /srv/xp/etc/extrapanel/ssl/example-com/fullchain.pem
+    SSLCertificateKeyFile /srv/xp/etc/extrapanel/ssl/example-com/privkey.pem
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
+    SSLHonorCipherOrder off
+    SSLSessionTickets off
+    SSLCACertificateFile /srv/xp/etc/extrapanel/ssl/cloudflare-origin-pull-ca.pem
+    SSLVerifyClient require
+
+    LimitRequestBody 67108864
+
+    RemoteIPHeader CF-Connecting-IP
+    RemoteIPTrustedProxy 173.245.48.0/20
+    RemoteIPTrustedProxy 103.21.244.0/22
+    RemoteIPTrustedProxy 103.22.200.0/22
+    RemoteIPTrustedProxy 103.31.4.0/22
+    RemoteIPTrustedProxy 141.101.64.0/18
+    RemoteIPTrustedProxy 108.162.192.0/18
+    RemoteIPTrustedProxy 190.93.240.0/20
+    RemoteIPTrustedProxy 188.114.96.0/20
+    RemoteIPTrustedProxy 197.234.240.0/22
+    RemoteIPTrustedProxy 198.41.128.0/17
+    RemoteIPTrustedProxy 162.158.0.0/15
+    RemoteIPTrustedProxy 104.16.0.0/13
+    RemoteIPTrustedProxy 104.24.0.0/14
+    RemoteIPTrustedProxy 172.64.0.0/13
+    RemoteIPTrustedProxy 131.0.72.0/22
+    RemoteIPTrustedProxy 2400:cb00::/32
+    RemoteIPTrustedProxy 2606:4700::/32
+    RemoteIPTrustedProxy 2803:f800::/32
+    RemoteIPTrustedProxy 2405:b500::/32
+    RemoteIPTrustedProxy 2405:8100::/32
+    RemoteIPTrustedProxy 2a06:98c0::/29
+    RemoteIPTrustedProxy 2c0f:f248::/32
+
+    BrowserMatchNoCase "(?:AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|Bytespider|zgrab|masscan|sqlmap|nikto)" xp_bad_bot
+
+    <Location "/">
+        <RequireAll>
+            Require ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+            Require not env xp_bad_bot
+        </RequireAll>
+    </Location>
+    <Location "/.well-known/acme-challenge/">
+        Require all granted
+    </Location>
+
+    DocumentRoot /home/example/htdocs/example.com
+    <Directory /home/example/htdocs/example.com>
+        Options -Indexes -MultiViews +SymLinksIfOwnerMatch
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.php index.html
+        FallbackResource /index.php
+    </Directory>
+    <DirectoryMatch "/\.(?!well-known)">
+        Require all denied
+    </DirectoryMatch>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+    <FilesMatch "\.php$">
+        SetHandler "proxy:unix:/srv/xp/run/php/php8.4-fpm-example-com.sock|fcgi://localhost"
+    </FilesMatch>
+</VirtualHost>
+

@@ -1,0 +1,11 @@
+id: nextjs
+name: Next.js
+category: nodejs
+description: Next.js in server mode.
+runtime: { type: node, version: "22" }
+inputs:
+  - { key: port, type: port, auto: true }
+build: ["npm ci", "npm run build"]
+start: "npm run start -- -p {{port}}"
+proxy: { upstream: "127.0.0.1:{{port}}", websocket: true }
+healthcheck: { path: "/", timeout: 10s }

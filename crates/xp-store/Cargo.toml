@@ -1,0 +1,20 @@
+[package]
+name = "xp-store"
+description = "Embedded SQLite storage (WAL) and migrations for ExtraPanel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+xp-core.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+xp-core = { workspace = true, features = ["test-util"] }

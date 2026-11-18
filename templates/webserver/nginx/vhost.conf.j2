@@ -1,0 +1,90 @@
+# Managed by ExtraPanel. Site "{{ slug }}" ({{ id }}).
+# Manual edits are detected (drift) and can be accepted or reverted in the panel.
+{% if cache and cache.kind == "fastcgi" %}
+fastcgi_cache_path {{ cache.path }} levels=1:2 keys_zone={{ cache.zone }}:10m max_size=512m inactive={{ cache.ttl }}s use_temp_path=off;
+{% elif cache and cache.kind == "proxy" %}
+proxy_cache_path {{ cache.path }} levels=1:2 keys_zone={{ cache.zone }}:10m max_size=512m inactive={{ cache.ttl }}s use_temp_path=off;
+{% endif %}
+
+{% if rate %}
+limit_req_zone $binary_remote_addr zone={{ rate.zone }}:10m rate={{ rate.rpm }}r/m;
+
+{% endif %}
+{% if ssl %}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ names }};
+    access_log {{ log_dir }}/access.log;
+    error_log {{ log_dir }}/error.log;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ acme_root }};
+        default_type text/plain;
+        auth_basic off;
+        allow all;
+        try_files $uri =404;
+    }
+{% if ssl.redirect_http %}
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+{% else %}
+
+{% include "body.conf.j2" %}
+{% endif %}
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+{% if ssl.http3 %}
+    listen 443 quic;
+    listen [::]:443 quic;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+{% endif %}
+    server_name {{ names }};
+    access_log {{ log_dir }}/access.log;
+    error_log {{ log_dir }}/error.log;
+
+    ssl_certificate {{ ssl.cert }};
+    ssl_certificate_key {{ ssl.key }};
+{% if ssl.modern %}
+    ssl_protocols TLSv1.3;
+{% else %}
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+{% endif %}
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:xp_ssl:10m;
+    ssl_session_tickets off;
+{% if ssl.ocsp %}
+    ssl_stapling on;
+    ssl_stapling_verify on;
+    ssl_trusted_certificate {{ ssl.cert }};
+    resolver 1.1.1.1 8.8.8.8 valid=300s;
+    resolver_timeout 5s;
+{% endif %}
+{% if ssl.hsts %}
+    add_header Strict-Transport-Security "{{ ssl.hsts }}" always;
+{% endif %}
+{% if ssl.aop_ca %}
+    ssl_client_certificate {{ ssl.aop_ca }};
+    ssl_verify_client on;
+{% endif %}
+
+{% include "body.conf.j2" %}
+}
+{% else %}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ names }};
+    access_log {{ log_dir }}/access.log;
+    error_log {{ log_dir }}/error.log;
+
+{% include "body.conf.j2" %}
+}
+{% endif %}
