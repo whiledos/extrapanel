@@ -176,7 +176,8 @@ sudo xp update
 sudo xp rollback
 ```
 
-Updates are verified with the key in `/etc/extrapanel/release.pub`, the database is copied first and
+Updates come from the Forgejo releases of this project, the same place as the installer (a private
+mirror can be set in Settings → About → Updates). They are verified with the key in `/etc/extrapanel/release.pub`, the database is copied first and
 a watchdog returns to the previous release if the new one does not become healthy.
 
 ## Uninstalling

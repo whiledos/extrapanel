@@ -604,7 +604,7 @@ async fn scanning_quarantine_and_traffic_summaries_work_per_site() {
 async fn updates_are_checked_against_a_chosen_channel_and_the_database_is_copied_first() {
     let h = harness().await;
     let st = h.call("GET", "/api/v1/system/update", None).await.body;
-    assert_eq!((st["channel"].clone(), st["base_url"].clone()), (json!("stable"), json!("https://get.extrapanel.com")));
+    assert_eq!((st["channel"].clone(), st["base_url"].clone()), (json!("stable"), json!("https://git.whiledo.xyz/whileAI/extrapanel")));
 
     for bad in [
         json!({ "channel": "nightly" }),

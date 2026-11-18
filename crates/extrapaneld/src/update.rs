@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use xp_core::{Error, Result, now_ts};
-use xp_rpc::{UpdateRequest, UpdateResponse, is_newer, parse_version};
+use xp_rpc::{DEFAULT_UPDATE_URL, UpdateRequest, UpdateResponse, is_newer, parse_version};
 use xp_webserver::Command;
 
 use crate::handler::AgentHandler;
@@ -25,6 +25,25 @@ fn arch() -> Result<&'static str> {
         "aarch64" => Ok("arm64"),
         other => Err(Error::Unavailable(format!("no releases are built for {other}"))),
     }
+}
+
+/// The project's Forgejo repository (`https://host/owner/repo`) as `(api url, repository url)`. Any other
+/// address is a mirror with the `releases/<channel>/latest` layout.
+fn forgejo(base_url: &str) -> Option<(String, String)> {
+    let repo = base_url.trim_end_matches('/');
+    if repo != DEFAULT_UPDATE_URL {
+        return None;
+    }
+    let rest = repo.strip_prefix("https://")?;
+    let (host, path) = rest.split_once('/')?;
+    Some((format!("https://{host}/api/v1/repos/{path}"), repo.to_string()))
+}
+
+/// `v0.1.2` of the first release in a Forgejo release list, as `0.1.2`.
+fn latest_tag(json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let tag = v.get(0)?.get("tag_name")?.as_str()?;
+    Some(tag.strip_prefix('v').unwrap_or(tag).to_string())
 }
 
 impl AgentHandler {
@@ -83,9 +102,19 @@ impl AgentHandler {
                 let dir = system_root(self).join("var/lib/extrapanel/update");
                 std::fs::create_dir_all(&dir)?;
                 let file = dir.join("latest");
-                self.fetch(&format!("{}/releases/{channel}/latest", base_url.trim_end_matches('/')), &file).await?;
-                let latest = std::fs::read_to_string(&file).map(|s| s.trim().to_string()).unwrap_or_default();
-                let _ = std::fs::remove_file(&file);
+                let latest = if let Some((api, _)) = forgejo(&base_url) {
+                    // newest published release; the stable channel skips pre-releases
+                    let filter = if channel == "stable" { "draft=false&pre-release=false" } else { "draft=false" };
+                    self.fetch(&format!("{api}/releases?limit=1&{filter}"), &file).await?;
+                    let text = std::fs::read_to_string(&file).unwrap_or_default();
+                    let _ = std::fs::remove_file(&file);
+                    latest_tag(&text).unwrap_or_default()
+                } else {
+                    self.fetch(&format!("{}/releases/{channel}/latest", base_url.trim_end_matches('/')), &file).await?;
+                    let v = std::fs::read_to_string(&file).map(|s| s.trim().to_string()).unwrap_or_default();
+                    let _ = std::fs::remove_file(&file);
+                    v
+                };
                 if latest.is_empty() && self.dry_run {
                     return Ok(UpdateResponse::Check { current: current.clone(), latest: current, newer: false });
                 }
@@ -103,7 +132,10 @@ impl AgentHandler {
                     return Err(Error::invalid(format!("{version} is not newer than the running {current}; use rollback to go back")));
                 }
                 let _ = channel;
-                let base = format!("{}/releases/{version}", base_url.trim_end_matches('/'));
+                let base = match forgejo(&base_url) {
+                    Some((_, repo)) => format!("{repo}/releases/download/v{version}"),
+                    None => format!("{}/releases/{version}", base_url.trim_end_matches('/')),
+                };
                 let tarball = format!("extrapanel-{version}-linux-{}.tar.gz", arch()?);
                 let work = system_root(self).join("var/lib/extrapanel/update").join(&version);
                 let _ = std::fs::remove_dir_all(&work);

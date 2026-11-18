@@ -7,7 +7,7 @@
 #     <bin-root>/amd64/{extrapanel,extrapaneld,xp}
 #     <bin-root>/arm64/{extrapanel,extrapaneld,xp}      (optional)
 #
-# Produces in <out-dir> (this is what gets uploaded to get.extrapanel.com/releases/<version>/):
+# Produces in <out-dir> (attach these files to the Forgejo release v<version>):
 #     extrapanel-<version>-linux-<arch>.tar.gz
 #     SHA256SUMS            checksums of the tarballs
 #     SHA256SUMS.sig        Ed25519 signature of SHA256SUMS (what install.sh verifies)

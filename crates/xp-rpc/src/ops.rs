@@ -846,8 +846,9 @@ pub struct AiResponse {
 
 // ---- self-update ------------------------------------------------------------------------------
 
-/// Where releases come from. The installer's default is get.extrapanel.com; a private mirror works too.
-pub const DEFAULT_UPDATE_URL: &str = "https://get.extrapanel.com";
+/// Where releases come from: the project's Forgejo repository (releases and their files). The
+/// installer uses the same place. A private mirror with the `releases/<channel>/latest` layout works too.
+pub const DEFAULT_UPDATE_URL: &str = "https://git.whiledo.xyz/whileAI/extrapanel";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]

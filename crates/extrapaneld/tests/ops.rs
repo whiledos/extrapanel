@@ -729,7 +729,10 @@ fn release_script(r: Release) -> impl Fn(&Command) -> CommandOutput + Send + Syn
         match c.program.as_str() {
             "curl" => {
                 let (dest, url) = (arg_after("-o").unwrap(), c.args.last().unwrap().clone());
-                let body: Vec<u8> = if url.ends_with("/latest") {
+                let body: Vec<u8> = if url.contains("/api/v1/repos/") && url.contains("/releases?") {
+                    // Forgejo's release list
+                    br#"[{"tag_name":"v9.9.9","prerelease":false}]"#.to_vec()
+                } else if url.ends_with("/latest") {
                     b"9.9.9\n".to_vec()
                 } else if url.ends_with("SHA256SUMS") {
                     let hash = if r.checksum_ok { hex_sha256(TARBALL) } else { "0".repeat(64) };
@@ -822,6 +825,12 @@ async fn a_signed_release_is_verified_unpacked_and_switched_to() {
         cmds.iter().any(|c| c.starts_with("curl") && c.contains("--proto =https") && c.contains("--tlsv1.2")),
         "downloads insist on https"
     );
+    // the default source is the Forgejo releases: the list comes from its API, the files from the release tag
+    assert!(cmds.iter().any(|c| c.starts_with("curl") && c.ends_with("https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/releases?limit=1&draft=false&pre-release=false")));
+    for f in ["SHA256SUMS", "SHA256SUMS.sig"] {
+        let url = format!("https://git.whiledo.xyz/whileAI/extrapanel/releases/download/v9.9.9/{f}");
+        assert!(cmds.iter().any(|c| c.starts_with("curl") && c.ends_with(&url)), "{url}");
+    }
     assert!(dir.path().join("opt/extrapanel/releases/9.9.9/extrapaneld").exists());
     assert!(dir.path().join("var/lib/extrapanel/update-pending").exists(), "the switch is recorded for the new agent to confirm");
     assert!(!dir.path().join("var/lib/extrapanel/update/9.9.9").exists(), "downloads are cleaned up");

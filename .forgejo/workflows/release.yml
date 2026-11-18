@@ -63,5 +63,6 @@ jobs:
         with:
           name: release-${{ env.VERSION }}
           path: release/
-      # Publishing to https://get.extrapanel.com/releases/<version>/ (and updating
+      # Publishing means attaching these files to the Forgejo release v<version> (the installer and the
+      # panel's self-update read them from there). Older layout, still supported for mirrors: /releases/<version>/ (and updating
       # releases/<channel>/latest) is a separate, deliberate step.
