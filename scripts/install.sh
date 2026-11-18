@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ExtraPanel installer
 #
-#   curl -fsSL https://get.extrapanel.com/install.sh | sudo bash
+#   curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash
 #
 # Installs the panel and its root agent, verifies the release signature,
 # starts both services and prints a one-time link to finish the setup in the
@@ -16,7 +16,8 @@
 #   --channel NAME      stable (default) or beta                     [XP_CHANNEL]
 #   --port N            panel port, default 8443                     [XP_PORT]
 #   --host NAME|IP      address shown in the setup link              [XP_HOST]
-#   --base-url URL      release mirror (https), default below        [XP_BASE_URL]
+#   --base-url URL      own https mirror (releases/<ver>/ layout); the
+#                       default is the Forgejo releases of the project [XP_BASE_URL]
 #   --local-dir DIR     install from a local release directory (offline)
 #   --pubkey-file FILE  verify with this public key (private mirrors, tests)
 #   --no-start          install but do not start the services
@@ -27,7 +28,9 @@
 
 set -Eeuo pipefail
 
-BASE_URL_DEFAULT="https://get.extrapanel.com"
+# Where releases come from unless --base-url names a mirror: the project's Forgejo releases.
+REPO_URL="https://git.whiledo.xyz/whileAI/extrapanel"
+API_URL="https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel"
 
 # Ed25519 release-signing public key. Created once with scripts/gen-signing-key.sh;
 # the matching private key lives only in the release pipeline's secret store.
@@ -45,7 +48,7 @@ VERSION="${XP_VERSION:-}"
 CHANNEL="${XP_CHANNEL:-stable}"
 PORT="${XP_PORT:-8443}"
 PUBLIC_HOST="${XP_HOST:-}"
-BASE_URL="${XP_BASE_URL:-$BASE_URL_DEFAULT}"
+BASE_URL="${XP_BASE_URL:-}"
 LOCAL_DIR=""
 PUBKEY_FILE=""
 START=1
@@ -100,8 +103,10 @@ case "$CHANNEL" in stable|beta) ;; *) die "channel must be stable or beta" ;; es
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "invalid port: $PORT"
 [ -z "$VERSION" ] || [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || die "invalid version: $VERSION"
 [ -z "$PUBLIC_HOST" ] || [[ "$PUBLIC_HOST" =~ ^[A-Za-z0-9.:_-]+$ ]] || die "invalid host: $PUBLIC_HOST"
-case "$BASE_URL" in https://*) ;; *) die "base URL must start with https://" ;; esac
-BASE_URL="${BASE_URL%/}"
+if [ -n "$BASE_URL" ]; then
+  case "$BASE_URL" in https://*) ;; *) die "base URL must start with https://" ;; esac
+  BASE_URL="${BASE_URL%/}"
+fi
 
 # ---- preflight -------------------------------------------------------------------
 
@@ -109,7 +114,7 @@ need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required but not instal
 
 preflight() {
   if [ "$DRY_RUN" = 0 ]; then
-    [ "$(id -u)" -eq 0 ] || die "run as root: curl -fsSL $BASE_URL_DEFAULT/install.sh | sudo bash"
+    [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash install.sh"
     [ -d /run/systemd/system ] || die "systemd is required"
   else
     warn "dry run: root and systemd checks skipped"
@@ -164,16 +169,27 @@ verify_release() {
   else
     if [ -z "$VERSION" ]; then
       log "Looking up the latest $CHANNEL release"
-      fetch "$BASE_URL/releases/$CHANNEL/latest" "$WORK/latest"
-      VERSION="$(tr -d '[:space:]' < "$WORK/latest")"
+      if [ -n "$BASE_URL" ]; then
+        fetch "$BASE_URL/releases/$CHANNEL/latest" "$WORK/latest"
+        VERSION="$(tr -d '[:space:]' < "$WORK/latest")"
+      else
+        # newest published release; the stable channel skips pre-releases
+        local filter="draft=false"; [ "$CHANNEL" = stable ] && filter="$filter&pre-release=false"
+        fetch "$API_URL/releases?limit=1&$filter" "$WORK/latest.json"
+        VERSION="$(grep -o '"tag_name":"[^"]*"' "$WORK/latest.json" | head -n1 | cut -d'"' -f4)"
+        VERSION="${VERSION#v}"
+        [ -n "$VERSION" ] || die "no $CHANNEL release found at $REPO_URL/releases"
+      fi
       [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || die "the server returned an invalid version: $VERSION"
     fi
     SRC="$WORK/dl"
     mkdir -p "$SRC"
     log "Downloading ExtraPanel $VERSION ($ARCH)"
-    fetch "$BASE_URL/releases/$VERSION/SHA256SUMS" "$SRC/SHA256SUMS"
-    fetch "$BASE_URL/releases/$VERSION/SHA256SUMS.sig" "$SRC/SHA256SUMS.sig"
-    fetch "$BASE_URL/releases/$VERSION/extrapanel-$VERSION-linux-$ARCH.tar.gz" "$SRC/extrapanel-$VERSION-linux-$ARCH.tar.gz"
+    local f url
+    for f in SHA256SUMS SHA256SUMS.sig "extrapanel-$VERSION-linux-$ARCH.tar.gz"; do
+      if [ -n "$BASE_URL" ]; then url="$BASE_URL/releases/$VERSION/$f"; else url="$REPO_URL/releases/download/v$VERSION/$f"; fi
+      fetch "$url" "$SRC/$f"
+    done
   fi
 
   local tarball="extrapanel-$VERSION-linux-$ARCH.tar.gz"

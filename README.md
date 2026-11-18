@@ -16,7 +16,7 @@ One command to install, everything else in the browser.</p>
 **Install** (Debian 12/13, Ubuntu 22.04/24.04, x86_64 and arm64; root and systemd):
 
 ```bash
-curl -fsSL https://get.extrapanel.com/install.sh | sudo bash
+curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash
 ```
 
 Other systems, ARM, offline and private mirrors, a domain for the panel, updates and uninstalling:

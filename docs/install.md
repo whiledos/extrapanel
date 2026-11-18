@@ -25,12 +25,12 @@ apt-get update && apt-get install -y curl ca-certificates openssl tar
 ## Quick install (Debian and Ubuntu)
 
 ```bash
-curl -fsSL https://get.extrapanel.com/install.sh | sudo bash
+curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash
 ```
 
-> The release server `get.extrapanel.com` is the planned default and is not published yet. Until it
-> is, install from your own mirror (`--base-url`) or from a release directory (`--local-dir`), both
-> described below.
+The script and the releases come from this project's Forgejo
+(`https://git.whiledo.xyz/whileAI/extrapanel/releases`); no other server is involved. To install an
+exact version, use its tag in the script URL (`?ref=v0.1.2`) and add `--version 0.1.2`.
 
 The installer downloads the release, **verifies its Ed25519 signature and checksum** (it refuses to
 install anything that does not verify), creates the `extrapanel` account, installs the services,
@@ -51,7 +51,7 @@ The quick install above. Pick the address shown in the setup link with `--host` 
 several addresses or sits behind NAT:
 
 ```bash
-curl -fsSL https://get.extrapanel.com/install.sh | sudo bash -s -- --host 203.0.113.10
+curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash -s -- --host 203.0.113.10
 ```
 
 ### ARM servers (arm64 / aarch64)
@@ -62,7 +62,7 @@ VPS plans and a Raspberry Pi running a 64-bit Debian or Ubuntu. 32-bit ARM is no
 ### A different port
 
 ```bash
-curl -fsSL https://get.extrapanel.com/install.sh | sudo bash -s -- --port 9443
+curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash -s -- --port 9443
 ```
 
 Use a port that is not 80 or 443: nginx and the other web servers need those for your sites.
@@ -106,7 +106,7 @@ so components such as nginx, PHP and certbot cannot be installed from the panel 
 If you only want to try the panel itself on another systemd distribution, you can bypass the check:
 
 ```bash
-curl -fsSL https://get.extrapanel.com/install.sh | sudo XP_SKIP_OS_CHECK=1 bash
+curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo XP_SKIP_OS_CHECK=1 bash
 ```
 
 This is untested and unsupported.
