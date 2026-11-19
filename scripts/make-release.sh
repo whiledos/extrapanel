@@ -31,6 +31,8 @@ for arch in amd64 arm64; do
   for f in extrapanel extrapaneld xp; do [ -f "$src/$f" ] || { echo "error: $src/$f missing" >&2; exit 1; }; done
 
   stage="$(mktemp -d)"
+  # mktemp makes it 0700, and the archive keeps that mode for its top directory
+  chmod 0755 "$stage"
   install -m 0755 "$src/extrapanel" "$src/extrapaneld" "$src/xp" "$stage/"
   mkdir "$stage/systemd"
   install -m 0644 "$repo"/templates/systemd/*.service "$stage/systemd/"

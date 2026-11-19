@@ -221,6 +221,13 @@ impl AgentHandler {
                 }
             }
         }
+        // the archive's top directory may carry mode 0700 (a temporary directory at packaging time); the panel runs as
+        // another user and has to traverse it
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o755))?;
+        }
         let _ = std::fs::remove_dir_all(&release);
         std::fs::rename(&staging, &release)?;
 
