@@ -1,6 +1,6 @@
 [Unit]
 Description=ExtraPanel root agent
-Documentation=https://extrapanel.com/docs
+Documentation=https://extrapanel.whiledo.xyz/docs/
 After=network.target
 Before=extrapanel.service
 

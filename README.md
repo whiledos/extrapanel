@@ -11,12 +11,12 @@ One command to install, everything else in the browser.</p>
 
 **What it does:** sites from templates (PHP, Node.js, Python, static, proxy) · Let's Encrypt, Cloudflare, custom certificates · DNS (PowerDNS) · MySQL/MariaDB/PostgreSQL · backups (local and restic) · git deploys with rollback · firewall, fail2ban, WAF, malware scan · MCP server · self-update.
 
-**Download:** [signed releases](https://git.whiledo.xyz/whileAI/extrapanel/releases) (`extrapanel-<version>-linux-amd64.tar.gz` and `-arm64`, with `SHA256SUMS` and `SHA256SUMS.sig`). Install a downloaded release with `sudo bash install.sh --local-dir <folder>`.
+**Download:** signed releases from [extrapanel.whiledo.xyz](https://extrapanel.whiledo.xyz) (`/releases/<version>/extrapanel-<version>-linux-amd64.tar.gz`, with `SHA256SUMS` and `SHA256SUMS.sig`). Install a downloaded release with `sudo bash install.sh --local-dir <folder>`.
 
 **Install** (Debian 12/13, Ubuntu 22.04/24.04, x86_64 and arm64; root and systemd):
 
 ```bash
-curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash
+curl -fsSL https://extrapanel.whiledo.xyz/install.sh | sudo bash
 ```
 
 Other systems, ARM, offline and private mirrors, a domain for the panel, updates and uninstalling:

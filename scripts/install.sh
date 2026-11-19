@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ExtraPanel installer
 #
-#   curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash
+#   curl -fsSL https://extrapanel.whiledo.xyz/install.sh | sudo bash
 #
 # Installs the panel and its root agent, verifies the release signature,
 # starts both services and prints a one-time link to finish the setup in the
@@ -16,8 +16,8 @@
 #   --channel NAME      stable (default) or beta                     [XP_CHANNEL]
 #   --port N            panel port, default 8443                     [XP_PORT]
 #   --host NAME|IP      address shown in the setup link              [XP_HOST]
-#   --base-url URL      own https mirror (releases/<ver>/ layout); the
-#                       default is the Forgejo releases of the project [XP_BASE_URL]
+#   --base-url URL      release server or own https mirror (releases/<ver>/
+#                       layout), default https://extrapanel.whiledo.xyz [XP_BASE_URL]
 #   --local-dir DIR     install from a local release directory (offline)
 #   --pubkey-file FILE  verify with this public key (private mirrors, tests)
 #   --no-start          install but do not start the services
@@ -28,7 +28,9 @@
 
 set -Eeuo pipefail
 
-# Where releases come from unless --base-url names a mirror: the project's Forgejo releases.
+# Where releases come from: the project site. The project's Forgejo releases (REPO_URL as the
+# base URL) are still understood.
+DEFAULT_BASE_URL="https://extrapanel.whiledo.xyz"
 REPO_URL="https://git.whiledo.xyz/whileAI/extrapanel"
 API_URL="https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel"
 
@@ -48,7 +50,7 @@ VERSION="${XP_VERSION:-}"
 CHANNEL="${XP_CHANNEL:-stable}"
 PORT="${XP_PORT:-8443}"
 PUBLIC_HOST="${XP_HOST:-}"
-BASE_URL="${XP_BASE_URL:-}"
+BASE_URL="${XP_BASE_URL:-$DEFAULT_BASE_URL}"
 LOCAL_DIR=""
 PUBKEY_FILE=""
 START=1
@@ -103,10 +105,10 @@ case "$CHANNEL" in stable|beta) ;; *) die "channel must be stable or beta" ;; es
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "invalid port: $PORT"
 [ -z "$VERSION" ] || [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || die "invalid version: $VERSION"
 [ -z "$PUBLIC_HOST" ] || [[ "$PUBLIC_HOST" =~ ^[A-Za-z0-9.:_-]+$ ]] || die "invalid host: $PUBLIC_HOST"
-if [ -n "$BASE_URL" ]; then
-  case "$BASE_URL" in https://*) ;; *) die "base URL must start with https://" ;; esac
-  BASE_URL="${BASE_URL%/}"
-fi
+case "$BASE_URL" in https://*) ;; *) die "base URL must start with https://" ;; esac
+BASE_URL="${BASE_URL%/}"
+# the old Forgejo release source has its own layout
+FORGEJO=0; [ "$BASE_URL" = "$REPO_URL" ] && FORGEJO=1
 
 # ---- preflight -------------------------------------------------------------------
 
@@ -169,7 +171,7 @@ verify_release() {
   else
     if [ -z "$VERSION" ]; then
       log "Looking up the latest $CHANNEL release"
-      if [ -n "$BASE_URL" ]; then
+      if [ "$FORGEJO" = 0 ]; then
         fetch "$BASE_URL/releases/$CHANNEL/latest" "$WORK/latest"
         VERSION="$(tr -d '[:space:]' < "$WORK/latest")"
       else
@@ -187,7 +189,7 @@ verify_release() {
     log "Downloading ExtraPanel $VERSION ($ARCH)"
     local f url
     for f in SHA256SUMS SHA256SUMS.sig "extrapanel-$VERSION-linux-$ARCH.tar.gz"; do
-      if [ -n "$BASE_URL" ]; then url="$BASE_URL/releases/$VERSION/$f"; else url="$REPO_URL/releases/download/v$VERSION/$f"; fi
+      if [ "$FORGEJO" = 0 ]; then url="$BASE_URL/releases/$VERSION/$f"; else url="$REPO_URL/releases/download/v$VERSION/$f"; fi
       fetch "$url" "$SRC/$f"
     done
   fi

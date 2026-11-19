@@ -151,12 +151,7 @@ struct UpdateState {
 async fn update_prefs(state: &AppState) -> ApiResult<(String, String)> {
     let channel =
         state.store.setting(xp_store::setting_keys::UPDATE_CHANNEL).await?.filter(|c| !c.is_empty()).unwrap_or_else(|| "stable".into());
-    let base_url = state
-        .store
-        .setting(xp_store::setting_keys::UPDATE_URL)
-        .await?
-        .filter(|c| !c.is_empty())
-        .unwrap_or_else(|| xp_rpc::DEFAULT_UPDATE_URL.into());
+    let base_url = xp_rpc::update_url(state.store.setting(xp_store::setting_keys::UPDATE_URL).await?);
     Ok((channel, base_url))
 }
 
@@ -178,7 +173,7 @@ async fn update_settings(
     Json(body): Json<UpdateSettings>,
 ) -> ApiResult<axum::http::StatusCode> {
     auth.require(Section::Settings, Level::Manage)?;
-    let base_url = body.base_url.as_deref().map(str::trim).filter(|u| !u.is_empty()).unwrap_or(xp_rpc::DEFAULT_UPDATE_URL).to_string();
+    let base_url = xp_rpc::update_url(body.base_url);
     // the same checks the agent applies, so a bad value is refused here and never stored
     xp_rpc::UpdateRequest::Check { channel: body.channel.clone(), base_url: base_url.clone() }.validate()?;
     state.store.set_setting(xp_store::setting_keys::UPDATE_CHANNEL, &body.channel).await?;

@@ -604,7 +604,12 @@ async fn scanning_quarantine_and_traffic_summaries_work_per_site() {
 async fn updates_are_checked_against_a_chosen_channel_and_the_database_is_copied_first() {
     let h = harness().await;
     let st = h.call("GET", "/api/v1/system/update", None).await.body;
-    assert_eq!((st["channel"].clone(), st["base_url"].clone()), (json!("stable"), json!("https://git.whiledo.xyz/whileAI/extrapanel")));
+    assert_eq!((st["channel"].clone(), st["base_url"].clone()), (json!("stable"), json!("https://extrapanel.whiledo.xyz")));
+
+    // a setting saved by an older version with the old default reads as the new default
+    let legacy = json!({ "channel": "stable", "base_url": "https://git.whiledo.xyz/whileAI/extrapanel" });
+    assert_eq!(h.call("PUT", "/api/v1/system/update/settings", Some(legacy)).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(h.call("GET", "/api/v1/system/update", None).await.body["base_url"], "https://extrapanel.whiledo.xyz");
 
     for bad in [
         json!({ "channel": "nightly" }),

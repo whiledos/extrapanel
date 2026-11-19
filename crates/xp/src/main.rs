@@ -432,11 +432,7 @@ async fn status(paths: &Paths) -> Result<()> {
 async fn update(paths: &Paths, check: bool, version: Option<String>) -> Result<()> {
     let store = open_store(paths).await?;
     let channel = store.setting(xp_store::setting_keys::UPDATE_CHANNEL).await?.filter(|c| !c.is_empty()).unwrap_or_else(|| "stable".into());
-    let base_url = store
-        .setting(xp_store::setting_keys::UPDATE_URL)
-        .await?
-        .filter(|c| !c.is_empty())
-        .unwrap_or_else(|| xp_rpc::DEFAULT_UPDATE_URL.into());
+    let base_url = xp_rpc::update_url(store.setting(xp_store::setting_keys::UPDATE_URL).await?);
     let agent = agent(paths)?;
     let UpdateResponse::Check { current, latest, newer } =
         agent.slow(120).update(UpdateRequest::Check { channel: channel.clone(), base_url: base_url.clone() }).await?

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use xp_core::{Error, Result, now_ts};
-use xp_rpc::{DEFAULT_UPDATE_URL, UpdateRequest, UpdateResponse, is_newer, parse_version};
+use xp_rpc::{LEGACY_UPDATE_URL, UpdateRequest, UpdateResponse, is_newer, parse_version};
 use xp_webserver::Command;
 
 use crate::handler::AgentHandler;
@@ -27,11 +27,11 @@ fn arch() -> Result<&'static str> {
     }
 }
 
-/// The project's Forgejo repository (`https://host/owner/repo`) as `(api url, repository url)`. Any other
-/// address is a mirror with the `releases/<channel>/latest` layout.
+/// The project's old Forgejo release source (`https://host/owner/repo`) as `(api url, repository url)`.
+/// Any other address, the default included, is a mirror with the `releases/<channel>/latest` layout.
 fn forgejo(base_url: &str) -> Option<(String, String)> {
     let repo = base_url.trim_end_matches('/');
-    if repo != DEFAULT_UPDATE_URL {
+    if repo != LEGACY_UPDATE_URL {
         return None;
     }
     let rest = repo.strip_prefix("https://")?;

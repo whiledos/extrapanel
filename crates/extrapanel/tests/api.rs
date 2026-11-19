@@ -275,7 +275,16 @@ async fn embedded_ui_and_api_fallbacks() {
 async fn security_headers_are_set() {
     let h = harness().await;
     let r = h.get("/api/v1/health", None).await;
-    for name in ["x-content-type-options", "x-frame-options", "content-security-policy", "referrer-policy"] {
+    for name in [
+        "x-content-type-options",
+        "x-frame-options",
+        "content-security-policy",
+        "referrer-policy",
+        "strict-transport-security",
+        "permissions-policy",
+        "cross-origin-opener-policy",
+        "cross-origin-resource-policy",
+    ] {
         assert!(r.headers.contains_key(name), "{name} missing");
     }
     assert_eq!(r.headers.get("cache-control").unwrap(), "no-store");

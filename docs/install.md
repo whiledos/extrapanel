@@ -8,10 +8,13 @@ setup wizard or with `xp stack install`.
 
 | System | x86_64 | arm64 |
 |---|---|---|
-| Debian 12 (bookworm) | yes | yes |
-| Debian 13 (trixie) | yes | yes |
-| Ubuntu 22.04 LTS | yes | yes |
-| Ubuntu 24.04 LTS | yes | yes |
+| Debian 12 (bookworm) | yes | not yet |
+| Debian 13 (trixie) | yes | not yet |
+| Ubuntu 22.04 LTS | yes | not yet |
+| Ubuntu 24.04 LTS | yes | not yet |
+
+Published releases are built for x86_64 only. The installer and the panel already know arm64, so an
+arm64 build of your own works with `--local-dir`.
 
 Requirements: root access, systemd and these tools, which most images already have:
 `curl`, `tar`, `openssl`, `sha256sum`, `install`, `useradd`, `systemctl`.
@@ -25,12 +28,11 @@ apt-get update && apt-get install -y curl ca-certificates openssl tar
 ## Quick install (Debian and Ubuntu)
 
 ```bash
-curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash
+curl -fsSL https://extrapanel.whiledo.xyz/install.sh | sudo bash
 ```
 
-The script and the releases come from this project's Forgejo
-(`https://git.whiledo.xyz/whileAI/extrapanel/releases`); no other server is involved. To install an
-exact version, use its tag in the script URL (`?ref=v1.1.0`) and add `--version 1.1.0`.
+The script and the releases come from the project site (`https://extrapanel.whiledo.xyz`, release
+files under `/releases/<version>/`). To install an exact version, add `--version 1.2.0`.
 
 The installer downloads the release, **verifies its Ed25519 signature and checksum** (it refuses to
 install anything that does not verify), creates the `extrapanel` account, installs the services,
@@ -51,18 +53,19 @@ The quick install above. Pick the address shown in the setup link with `--host` 
 several addresses or sits behind NAT:
 
 ```bash
-curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash -s -- --host 203.0.113.10
+curl -fsSL https://extrapanel.whiledo.xyz/install.sh | sudo bash -s -- --host 203.0.113.10
 ```
 
 ### ARM servers (arm64 / aarch64)
 
-Same command. The installer detects the CPU and downloads the `linux-arm64` build. This covers ARM
-VPS plans and a Raspberry Pi running a 64-bit Debian or Ubuntu. 32-bit ARM is not supported.
+No arm64 builds are published yet, so the quick install stops with a download error there. Build a
+release yourself (see [Building a release yourself](#building-a-release-yourself)) and install it with
+`--local-dir`. 32-bit ARM is not supported.
 
 ### A different port
 
 ```bash
-curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo bash -s -- --port 9443
+curl -fsSL https://extrapanel.whiledo.xyz/install.sh | sudo bash -s -- --port 9443
 ```
 
 Use a port that is not 80 or 443: nginx and the other web servers need those for your sites.
@@ -106,7 +109,7 @@ so components such as nginx, PHP and certbot cannot be installed from the panel 
 If you only want to try the panel itself on another systemd distribution, you can bypass the check:
 
 ```bash
-curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/install.sh?ref=main" | sudo XP_SKIP_OS_CHECK=1 bash
+curl -fsSL https://extrapanel.whiledo.xyz/install.sh | sudo XP_SKIP_OS_CHECK=1 bash
 ```
 
 This is untested and unsupported.
@@ -161,7 +164,7 @@ private network or behind a TLS proxy.
 
 ### A domain for the panel
 
-Settings → About → **Panel address**: type a domain that already points at the server (an A record)
+Settings → **Panel address**: type a domain that already points at the server (an A record)
 and an email for Let's Encrypt. The panel creates a proxy site in front of itself, requests the
 certificate and renews it by itself, so the panel opens at `https://panel.example.com/` without a
 port. Ports 80 and 443 must be reachable from the internet for the certificate. Afterwards you can
@@ -169,15 +172,15 @@ close the panel port or bind it to the loopback address (`listen = "127.0.0.1:84
 
 ## Updating and rolling back
 
-From the panel (Settings → About → Updates) or the command line:
+From the panel (Settings → Updates) or the command line:
 
 ```bash
 sudo xp update
 sudo xp rollback
 ```
 
-Updates come from the Forgejo releases of this project, the same place as the installer (a private
-mirror can be set in Settings → About → Updates). They are verified with the key in `/etc/extrapanel/release.pub`, the database is copied first and
+Updates come from the project site, the same place as the installer (a private
+mirror can be set with the update settings). They are verified with the key in `/etc/extrapanel/release.pub`, the database is copied first and
 a watchdog returns to the previous release if the new one does not become healthy.
 
 ## Uninstalling

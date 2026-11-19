@@ -866,9 +866,22 @@ pub struct AiResponse {
 
 // ---- self-update ------------------------------------------------------------------------------
 
-/// Where releases come from: the project's Forgejo repository (releases and their files). The
-/// installer uses the same place. A private mirror with the `releases/<channel>/latest` layout works too.
-pub const DEFAULT_UPDATE_URL: &str = "https://git.whiledo.xyz/whileAI/extrapanel";
+/// Where releases come from: the project site, laid out as `releases/<channel>/latest` and
+/// `releases/<version>/<file>`. The installer uses the same place, and a private mirror with the
+/// same layout works too.
+pub const DEFAULT_UPDATE_URL: &str = "https://extrapanel.whiledo.xyz";
+
+/// The release source of versions before 1.2: the project's Forgejo releases. Still understood, and a
+/// stored setting with this value is read as the current default.
+pub const LEGACY_UPDATE_URL: &str = "https://git.whiledo.xyz/whileAI/extrapanel";
+
+/// The update server to use for a stored setting: the default when nothing (or the old default) is stored.
+pub fn update_url(stored: Option<String>) -> String {
+    match stored.map(|s| s.trim().trim_end_matches('/').to_string()) {
+        Some(s) if !s.is_empty() && s != LEGACY_UPDATE_URL => s,
+        _ => DEFAULT_UPDATE_URL.to_string(),
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]

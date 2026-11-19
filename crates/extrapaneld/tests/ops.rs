@@ -828,11 +828,10 @@ async fn a_signed_release_is_verified_unpacked_and_switched_to() {
         cmds.iter().any(|c| c.starts_with("curl") && c.contains("--proto =https") && c.contains("--tlsv1.2")),
         "downloads insist on https"
     );
-    // the default source is the Forgejo releases: the list comes from its API, the files from the release tag
-    assert!(cmds.iter().any(|c| c.starts_with("curl")
-        && c.ends_with("https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/releases?limit=1&draft=false&pre-release=false")));
+    // the default source is the project site: the channel's latest version, then the version's files
+    assert!(cmds.iter().any(|c| c.starts_with("curl") && c.ends_with("https://extrapanel.whiledo.xyz/releases/stable/latest")));
     for f in ["SHA256SUMS", "SHA256SUMS.sig"] {
-        let url = format!("https://git.whiledo.xyz/whileAI/extrapanel/releases/download/v9.9.9/{f}");
+        let url = format!("https://extrapanel.whiledo.xyz/releases/9.9.9/{f}");
         assert!(cmds.iter().any(|c| c.starts_with("curl") && c.ends_with(&url)), "{url}");
     }
     assert!(dir.path().join("opt/extrapanel/releases/9.9.9/extrapaneld").exists());
@@ -841,6 +840,21 @@ async fn a_signed_release_is_verified_unpacked_and_switched_to() {
 
     // until it is confirmed, a second update is refused
     assert!(matches!(call(&h, update_request("9.9.10")).await, Response::Error(e) if e.code == "conflict"));
+}
+
+#[tokio::test]
+async fn the_old_forgejo_release_source_still_works() {
+    let (dir, h, runner, _) = setup(release_script(Release { signature_ok: true, checksum_ok: true, complete: true }));
+    with_key(&dir);
+    let check = Request::Update(UpdateRequest::Check { channel: "stable".into(), base_url: LEGACY_UPDATE_URL.into() });
+    assert!(matches!(call(&h, check).await, Response::Update(UpdateResponse::Check { ref latest, .. }) if latest == "9.9.9"));
+    let apply = Request::Update(UpdateRequest::Apply { channel: "stable".into(), base_url: LEGACY_UPDATE_URL.into(), version: "9.9.9".into() });
+    assert!(matches!(call(&h, apply).await, Response::Update(UpdateResponse::Scheduled { .. })));
+    let cmds = unix_paths(runner.commands());
+    // the list comes from the Forgejo API, the files from the release tag
+    assert!(cmds.iter().any(|c| c.starts_with("curl")
+        && c.ends_with("https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/releases?limit=1&draft=false&pre-release=false")));
+    assert!(cmds.iter().any(|c| c.starts_with("curl") && c.ends_with("https://git.whiledo.xyz/whileAI/extrapanel/releases/download/v9.9.9/SHA256SUMS")));
 }
 
 #[tokio::test]

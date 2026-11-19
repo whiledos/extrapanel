@@ -1,6 +1,6 @@
 [Unit]
 Description=ExtraPanel web panel
-Documentation=https://extrapanel.com/docs
+Documentation=https://extrapanel.whiledo.xyz/docs/
 After=network.target extrapaneld.service
 Wants=extrapaneld.service
 
