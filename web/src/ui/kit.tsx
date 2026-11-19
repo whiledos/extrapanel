@@ -2,7 +2,7 @@
 import { LoaderCircle, X } from "lucide-react";
 import clsx from "clsx";
 import { createPortal } from "react-dom";
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 // ---- Button -----------------------------------------------------------------
 
@@ -76,6 +76,19 @@ export function Input({ className, invalid, ...rest }: InputHTMLAttributes<HTMLI
         "h-9 w-full rounded-lg border bg-raised px-3 text-[14px] text-fg",
         "focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40",
         invalid ? "border-danger" : "border-line-strong",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      className={clsx(
+        "h-9 rounded-lg border border-line-strong bg-raised px-3 text-[14px] text-fg",
+        "focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40",
         className,
       )}
       {...rest}

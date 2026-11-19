@@ -7,7 +7,7 @@ import { formatTime } from "../lib/format";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
 import { InstallButton } from "../ui/install";
-import { Badge, Button, Card, ConfirmButton, Dot, Field, Input, Mono, Skeleton, Spinner, Stat, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Dot, Field, Input, Mono, Select, Skeleton, Spinner, Stat, useToast } from "../ui/kit";
 
 export function TokensTab() {
   const { t, locale } = useI18n();
@@ -48,23 +48,23 @@ export function TokensTab() {
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
-      <p className="text-[13px] text-muted">{t("tok.hint")}</p>
-      <p className="text-[13px] text-muted">
-        {t("tok.mcp")} <Mono>{`${location.origin}/api/v1/mcp`}</Mono>
-      </p>
-      <Card>
+    <div className="space-y-10">
+      <Card title={t("settings.tokens")}>
+        <p className="text-[14px] text-fg/80">{t("tok.hint")}</p>
+        <p className="mt-1 mb-5 text-[14px] text-fg/80">
+          {t("tok.mcp")} <Mono>{`${location.origin}/api/v1/mcp`}</Mono>
+        </p>
         <form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
           <Field label={t("tok.name")}>{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoComplete="off" />}</Field>
           <Field label={t("tok.scope")}>
             {(id) => (
-              <select id={id} value={scope} onChange={(e) => setScope(e.target.value as Level)} className="h-8 rounded-md border border-line bg-surface px-2 text-[13px]">
+              <Select id={id} value={scope} onChange={(e) => setScope(e.target.value as Level)}>
                 {scopes.map((l) => (
                   <option key={l} value={l}>
                     {t(`tok.scope.${l}` as TKey)}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Field>
           <Field label={t("tok.expires")} optional={t("common.optional")}>{(id) => <Input id={id} value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className="w-24" />}</Field>
@@ -100,10 +100,10 @@ export function TokensTab() {
       {isLoading ? (
         <Skeleton className="h-24" />
       ) : !data || data.length === 0 ? (
-        <p className="text-[13px] text-muted">{t("tok.empty")}</p>
+        <p className="text-[14px] text-muted">{t("tok.empty")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full text-[13px]">
+        <div className="xp-card overflow-x-auto rounded-xl border border-line bg-surface shadow-[var(--shadow)]">
+          <table className="w-full text-[14px]">
             <tbody className="divide-y divide-line">
               {data.map((k) => (
                 <tr key={k.id}>
@@ -147,23 +147,23 @@ export function ServicesTab() {
   });
   const manage = can(me, "settings", "manage");
 
-  if (isLoading) return <Skeleton className="h-32 max-w-2xl" />;
-  if (error) return <p className="text-[13px] text-danger">{error instanceof ApiError ? error.message : t("err.generic")}</p>;
+  if (isLoading) return <Skeleton className="h-32" />;
+  if (error) return <p className="text-[14px] text-danger">{error instanceof ApiError ? error.message : t("err.generic")}</p>;
   return (
-    <div className="max-w-2xl space-y-3">
-      <p className="text-[13px] text-muted">{t("svc.hint")}</p>
+    <Card title={t("settings.services")}>
+      <p className="mb-2 text-[14px] text-fg/80">{t("svc.hint")}</p>
       {!data || data.length === 0 ? (
-        <p className="text-[13px] text-muted">{t("svc.empty")}</p>
+        <p className="text-[14px] text-muted">{t("svc.empty")}</p>
       ) : (
-        <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+        <ul className="divide-y divide-line">
           {data.map((s) => {
             const tone = s.state === "failed" ? "danger" : s.active ? "ok" : s.state === "dry-run" ? "warn" : "neutral";
             const label = s.state === "failed" ? t("svc.failed") : s.active ? t("svc.running") : s.state === "dry-run" ? t("svc.dry_run") : t("svc.stopped");
             return (
-              <li key={s.unit} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+              <li key={s.unit} className="flex flex-wrap items-center gap-3 py-2.5">
                 <Dot tone={tone} />
-                <Mono className="w-32 shrink-0 text-[13px]">{s.unit}</Mono>
-                <span className="text-xs text-muted">{label}</span>
+                <Mono className="w-36 shrink-0 text-[14px] font-semibold">{s.unit}</Mono>
+                <span className="text-[13px] text-muted">{label}</span>
                 {s.enabled && <Badge>{t("svc.boot")}</Badge>}
                 {manage && (
                   <span className="ml-auto flex gap-1">
@@ -185,9 +185,9 @@ export function ServicesTab() {
               </li>
             );
           })}
-          </ul>
-        )}
-    </div>
+        </ul>
+      )}
+    </Card>
   );
 }
 
@@ -314,7 +314,7 @@ export function PanelDomainCard() {
   const expires = d?.cert?.not_after;
   return (
     <Card title={t("pdom.title")}>
-      <p className="mb-3 text-xs text-muted">{t("pdom.hint")}</p>
+      <p className="mb-4 text-[14px] text-fg/80">{t("pdom.hint")}</p>
       {q.isLoading ? (
         <Skeleton className="h-16" />
       ) : d?.domain ? (
@@ -336,7 +336,7 @@ export function PanelDomainCard() {
             )}
           </Stat>
           {ready && expires !== undefined && <Stat label={t("pdom.expires")}>{formatTime(expires, locale)}</Stat>}
-          <p className="pt-3 text-xs text-muted">{t(ready ? "pdom.renews" : "pdom.failed_hint")}</p>
+          <p className="pt-3 text-[13px] text-muted">{t(ready ? "pdom.renews" : "pdom.failed_hint")}</p>
         </dl>
       ) : (
         <form
@@ -412,15 +412,10 @@ export function UpdatesCard() {
               <Mono>{state.data?.current ?? "…"}</Mono>
             </Stat>
             <Stat label={t("upd.channel")}>
-              <select
-                aria-label={t("upd.channel")}
-                value={state.data?.channel ?? "stable"}
-                onChange={(e) => channel.mutate(e.target.value)}
-                className="h-7 rounded-md border border-line bg-raised px-2 text-xs"
-              >
+              <Select aria-label={t("upd.channel")} value={state.data?.channel ?? "stable"} onChange={(e) => channel.mutate(e.target.value)} className="h-8 py-0 text-[13px]">
                 <option value="stable">{t("upd.stable")}</option>
                 <option value="beta">{t("upd.beta")}</option>
-              </select>
+              </Select>
             </Stat>
           </dl>
           <div className="flex flex-wrap items-center gap-2">
@@ -437,7 +432,7 @@ export function UpdatesCard() {
               {t("upd.rollback")}
             </ConfirmButton>
           </div>
-          <p className="text-[12px] text-muted">{t("upd.note")}</p>
+          <p className="text-[13px] text-muted">{t("upd.note")}</p>
         </div>
       )}
     </Card>
@@ -473,18 +468,18 @@ export function AiCard() {
 
   return (
     <Card title={t("ai.title")} action={data?.configured && <Badge tone="ok">{t("dns.connected")}</Badge>}>
-      <p className="mb-4 max-w-2xl text-[13px] text-muted">{t("ai.desc")}</p>
+      <p className="mb-5 max-w-2xl text-[14px] text-fg/80">{t("ai.desc")}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("ai.key")} hint={data?.configured ? t("ai.key_kept") : undefined}>
           {(id) => <Input id={id} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} className="font-mono" placeholder={data?.configured ? "••••••••" : "sk-ant-…"} />}
         </Field>
         <Field label={t("ai.model")}>
           {(id) => (
-            <select id={id} value={chosen} onChange={(e) => setModel(e.target.value)} className="h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]">
+            <Select id={id} value={chosen} onChange={(e) => setModel(e.target.value)} className="w-full">
               {(data?.models ?? []).map((m) => (
                 <option key={m}>{m}</option>
               ))}
-            </select>
+            </Select>
           )}
         </Field>
       </div>

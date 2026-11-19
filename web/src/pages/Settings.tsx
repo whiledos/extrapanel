@@ -45,10 +45,10 @@ export function Settings() {
     <div>
       <PageHeader title={t("settings.title")} />
       <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label={t("settings.title")} className="flex gap-1 overflow-x-auto lg:sticky lg:top-32 lg:flex-col lg:self-start lg:overflow-visible">
+        <nav aria-label={t("settings.title")} className="flex gap-1 overflow-x-auto lg:sticky lg:top-32 lg:flex-col lg:gap-8 lg:self-start lg:overflow-visible">
           {groups.map((g) => (
-            <div key={g.id} className="flex gap-1 lg:flex-col">
-              <p className="hidden px-3 pb-1 pt-5 text-[13px] font-semibold text-muted first:pt-0 lg:block">{t(g.label)}</p>
+            <div key={g.id} className="flex gap-1 lg:flex-col lg:gap-0.5">
+              <p className="hidden border-b border-line px-3 pb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted/80 lg:mb-1.5 lg:block">{t(g.label)}</p>
               {g.tabs.map((id) => (
                 <button
                   key={id}
@@ -57,7 +57,7 @@ export function Settings() {
                   onClick={() => setTab(id)}
                   className={clsx(
                     "shrink-0 rounded-lg px-3 py-2 text-left text-[15px] font-medium",
-                    tab === id ? "bg-accent text-accent-fg" : "text-muted hover:bg-hover hover:text-fg",
+                    tab === id ? "bg-accent text-accent-fg" : "text-fg/85 hover:bg-hover hover:text-fg",
                   )}
                 >
                   {t(`settings.${id}` as TKey)}
@@ -136,46 +136,44 @@ function Activity() {
   const { t, locale } = useI18n();
   const { data, isLoading } = useQuery({ queryKey: ["audit"], queryFn: () => api.get<AuditRow[]>("/audit?limit=100") });
   if (isLoading) return <Skeleton className="h-40" />;
-  if (!data || data.length === 0) return <p className="text-[13px] text-muted">{t("settings.audit_empty")}</p>;
+  if (!data || data.length === 0)
+    return (
+      <Card title={t("settings.activity")}>
+        <p className="text-[14px] text-muted">{t("settings.audit_empty")}</p>
+      </Card>
+    );
   return (
-    <Card className="overflow-x-auto p-0">
-      <table className="w-full text-[13px]">
-        <thead>
-          <tr className="border-b border-line text-left text-xs text-muted">
-            <th className="px-4 py-2 font-medium">{t("audit.time")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.actor")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.action")}</th>
-            <th className="px-4 py-2 font-medium">{t("audit.ip")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {data.map((r) => (
-            <tr key={r.id}>
-              <td className="whitespace-nowrap px-4 py-2 text-xs text-muted">{formatTime(r.ts, locale)}</td>
-              <td className="px-3 py-2">{r.actor_name}</td>
-              <td className="px-3 py-2">
-                <Mono className={clsx(!r.success && "text-danger")}>{r.action}</Mono>
-              </td>
-              <td className="px-4 py-2"><Mono className="text-muted">{r.ip ?? "—"}</Mono></td>
+    <Card title={t("settings.activity")}>
+      <div className="-mx-5 overflow-x-auto">
+        <table className="w-full text-[14px]">
+          <thead>
+            <tr className="border-y border-line text-left text-[13px] text-muted">
+              <th className="px-5 py-2 font-medium">{t("audit.time")}</th>
+              <th className="px-3 py-2 font-medium">{t("audit.actor")}</th>
+              <th className="px-3 py-2 font-medium">{t("audit.action")}</th>
+              <th className="px-5 py-2 font-medium">{t("audit.ip")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {data.map((r) => (
+              <tr key={r.id}>
+                <td className="whitespace-nowrap px-5 py-2 text-[13px] text-muted">{formatTime(r.ts, locale)}</td>
+                <td className="px-3 py-2">{r.actor_name}</td>
+                <td className="px-3 py-2">
+                  <Mono className={clsx(!r.success && "text-danger")}>{r.action}</Mono>
+                </td>
+                <td className="px-5 py-2"><Mono className="text-muted">{r.ip ?? "—"}</Mono></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }
 
 function Updates() {
-  const { t } = useI18n();
-  const health = useQuery({ queryKey: ["health"], queryFn: () => api.get<{ version: string }>("/health") });
-  return (
-    <div className="space-y-10">
-      <Card title={t("settings.version")}>
-        <Mono className="text-[22px] font-semibold">{health.data?.version ?? "…"}</Mono>
-      </Card>
-      <UpdatesCard />
-    </div>
-  );
+  return <UpdatesCard />;
 }
 
 function WebServers() {
@@ -200,7 +198,7 @@ function WebServers() {
         <ul className="divide-y divide-line">
           {servers.data?.map((s) => (
             <li key={s.kind} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3">
-              <Mono className="w-32 shrink-0 text-[14px] font-semibold">{s.kind}</Mono>
+              <Mono className="w-36 shrink-0 text-[14px] font-semibold">{s.kind}</Mono>
               <Badge tone={s.installed ? "ok" : "neutral"}>{s.installed ? t("settings.installed") : t("settings.not_installed")}</Badge>
               {s.default && <Badge tone="accent">{t("settings.default")}</Badge>}
               {s.installed && !s.default && can(me, "settings", "manage") && (
