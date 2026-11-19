@@ -88,7 +88,7 @@ export function Deployments() {
                 <Field label={t("dep.branch")}>{(id) => <Input id={id} value={branch} onChange={(e) => setBranch(e.target.value)} className="font-mono" disabled={!manage} />}</Field>
                 <Field label={t("dep.build")} hint={t("dep.build_hint")}>
                   {(id) => (
-                    <textarea id={id} value={build} onChange={(e) => setBuild(e.target.value)} rows={4} spellCheck={false} disabled={!manage} placeholder={"npm ci\nnpm run build"} className="w-full rounded-md border border-line bg-raised p-2 font-mono text-[12px] focus:border-fg focus:outline-none focus:ring-2 focus:ring-accent" />
+                    <textarea id={id} value={build} onChange={(e) => setBuild(e.target.value)} rows={4} spellCheck={false} disabled={!manage} placeholder={"npm ci\nnpm run build"} className="w-full rounded-lg border border-line-strong bg-raised p-3 font-mono text-[13px] text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40" />
                   )}
                 </Field>
                 {manage && (
@@ -103,8 +103,8 @@ export function Deployments() {
                 )}
                 {key && (
                   <div>
-                    <p className="mb-1 text-[12px] text-muted">{t("dep.key_hint")}</p>
-                    <Mono className="block break-all border border-line bg-surface p-2 text-[12px]">{key}</Mono>
+                    <p className="mb-1 text-[13px] text-muted">{t("dep.key_hint")}</p>
+                    <Mono className="block break-all border border-line bg-surface p-2 text-[13px]">{key}</Mono>
                   </div>
                 )}
               </div>
@@ -155,11 +155,11 @@ export function Deployments() {
                 {data.history.map((h) => (
                   <li key={h.id} className="flex items-center gap-3 py-2.5">
                     <Badge tone={TONE[h.state] ?? "neutral"}>{t(`dep.state.${h.state}` as never)}</Badge>
-                    <Mono className="flex-1 text-[12px]">
+                    <Mono className="flex-1 text-[13px]">
                       {h.sha_before ? `${h.sha_before.slice(0, 7)} → ` : ""}
                       {h.sha_after?.slice(0, 7) ?? "…"}
                     </Mono>
-                    <span className="text-[12px] text-muted tabular-nums">{formatTime(h.created_at, locale)}</span>
+                    <span className="text-[13px] text-muted tabular-nums">{formatTime(h.created_at, locale)}</span>
                   </li>
                 ))}
               </ul>

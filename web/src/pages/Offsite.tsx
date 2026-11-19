@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError, type Accepted } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Field, Input, Mono, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Field, Input, Mono, Select, useToast } from "../ui/kit";
 import { Empty, ListSkeleton, SiteSelect, useSiteChoice } from "../ui/host";
 
 type Repo =
@@ -82,17 +82,16 @@ function Setup() {
     e.preventDefault();
     save.mutate();
   }
-  const select = "h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]";
 
   return (
     <form onSubmit={submit} className="grid max-w-2xl gap-4 sm:grid-cols-2">
       <Field label={t("off.where")}>
         {(id) => (
-          <select id={id} value={type} onChange={(e) => setType(e.target.value as Repo["type"])} className={select}>
+          <Select id={id} value={type} onChange={(e) => setType(e.target.value as Repo["type"])} className="w-full">
             <option value="local">{t("off.local")}</option>
             <option value="sftp">SFTP</option>
             <option value="s3">S3 / R2 / B2</option>
-          </select>
+          </Select>
         )}
       </Field>
       {type === "local" && (
@@ -106,8 +105,8 @@ function Setup() {
           <Field label={t("off.path")}>{(id) => <Input id={id} value={f.remote} onChange={(e) => set("remote", e.target.value)} className="font-mono" required />}</Field>
           {key.data && (
             <div className="sm:col-span-2">
-              <p className="mb-1 text-xs text-muted">{t("off.authorize_key")}</p>
-              <code className="block break-all rounded-md bg-hover p-2 font-mono text-[12px]">{key.data.public_key}</code>
+              <p className="mb-1 text-[13px] text-muted">{t("off.authorize_key")}</p>
+              <code className="block break-all rounded-md bg-hover p-2 font-mono text-[13px]">{key.data.public_key}</code>
             </div>
           )}
         </>
@@ -196,7 +195,7 @@ function Configured({ config, manage }: { config: Config; manage: boolean }) {
               <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[13px]">
                 <Mono>{s.id}</Mono>
                 <span className="text-muted tabular-nums">{s.time.replace("T", " ").slice(0, 16)}</span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{s.paths.join(", ")}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{s.paths.join(", ")}</span>
                 {manage && choice.id && (
                   <ConfirmButton size="sm" variant="ghost" armedLabel={` — ${t("bk.overwrite")}`} onConfirm={() => restore.mutate(s.id)}>
                     {t("bk.restore")}

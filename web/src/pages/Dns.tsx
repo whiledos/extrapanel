@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, Mono, PageHeader, Select, useToast } from "../ui/kit";
 import { InstallButton } from "../ui/install";
 import { Empty, ListSkeleton } from "../ui/host";
 
@@ -105,7 +105,7 @@ export function Dns() {
               {t("dns.sync", { n: data.unsynced ?? 0 })}
             </Button>
           )}
-          <ConfirmButton variant="ghost" armedLabel={` — ${t("dns.remove_sure")}`} loading={removeServer.isPending} onConfirm={() => removeServer.mutate()}>
+          <ConfirmButton variant="secondary" armedLabel={` — ${t("dns.remove_sure")}`} loading={removeServer.isPending} onConfirm={() => removeServer.mutate()}>
             {t("dns.remove", { name: data.server === "bind" ? "BIND" : "PowerDNS" })}
           </ConfirmButton>
         </div>
@@ -131,7 +131,7 @@ export function Dns() {
                         {z.kind === "cloudflare" && <Badge>Cloudflare</Badge>}
                         {current?.id === z.id && <Badge tone="accent">●</Badge>}
                       </span>
-                      <span className="text-[12px] text-muted">{t("dns.records", { n: z.records })}</span>
+                      <span className="text-[13px] text-muted">{t("dns.records", { n: z.records })}</span>
                     </button>
                   </li>
                 ))}
@@ -226,7 +226,7 @@ function ServerCard({ overview, bare }: { overview: Overview; bare?: boolean }) 
         <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
           {t("common.save")}
         </Button>
-        <p className="text-[12px] text-muted">{t("dns.server_hint")}</p>
+        <p className="text-[13px] text-muted">{t("dns.server_hint")}</p>
       </div>
     </Card>
   );
@@ -273,7 +273,6 @@ function Records({ zone }: { zone: Zone }) {
     e.preventDefault();
     add.mutate();
   }
-  const select = "h-8 rounded-md border border-line bg-raised px-2 text-[13px]";
 
   return (
     <Card
@@ -301,7 +300,7 @@ function Records({ zone }: { zone: Zone }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] text-left text-[13px]">
             <thead>
-              <tr className="text-[12px] text-muted">
+              <tr className="text-[13px] text-muted">
                 <th className="py-2 pr-3 font-medium">{t("dns.name")}</th>
                 <th className="py-2 pr-3 font-medium">{t("dns.type")}</th>
                 <th className="py-2 pr-3 font-medium">{t("dns.content")}</th>
@@ -319,7 +318,7 @@ function Records({ zone }: { zone: Zone }) {
                   </td>
                   <td className="max-w-[20rem] truncate py-2 pr-3">
                     <Mono>{r.priority !== null ? `${r.priority} ` : ""}{r.content}</Mono>
-                    {r.auto_site && <span className="ml-2 text-[12px] text-muted">{t("dns.auto")}</span>}
+                    {r.auto_site && <span className="ml-2 text-[13px] text-muted">{t("dns.auto")}</span>}
                   </td>
                   <td className="py-2 pr-3 text-muted">{r.ttl === 1 ? t("dns.auto_ttl") : r.ttl}</td>
                   <td className="py-2 text-right">
@@ -343,11 +342,11 @@ function Records({ zone }: { zone: Zone }) {
           </Field>
           <Field label={t("dns.type")}>
             {(id) => (
-              <select id={id} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={select}>
+              <Select id={id} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                 {TYPES.map((x) => (
                   <option key={x}>{x}</option>
                 ))}
-              </select>
+              </Select>
             )}
           </Field>
           <Field label={t("dns.content")} error={error}>

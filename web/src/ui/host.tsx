@@ -4,7 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { api, type SiteView } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { Skeleton } from "./kit";
+import { Select, Skeleton } from "./kit";
 
 export function useSites() {
   return useQuery({ queryKey: ["sites"], queryFn: () => api.get<SiteView[]>("/sites") });
@@ -23,18 +23,18 @@ export function SiteSelect({ list, value, onChange }: { list: SiteView[]; value:
   const { t } = useI18n();
   if (list.length === 0) return <p className="text-[13px] text-muted">{t("host.no_sites")}</p>;
   return (
-    <select
+    <Select
       aria-label={t("host.site")}
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value)}
-      className="h-9 min-w-56 rounded-md border border-line-strong bg-raised px-2.5 font-mono text-[13px]"
+      className="min-w-56 font-mono"
     >
       {list.map((s) => (
         <option key={s.site.id} value={s.site.id}>
           {s.site.domains.primary}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 

@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { api, ApiError, type Accepted } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, ConfirmButton, Input, Mono, PageHeader, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Input, Mono, PageHeader, useToast } from "../ui/kit";
 import { ListSkeleton } from "../ui/host";
 
 interface App {
@@ -63,23 +63,24 @@ export function Docker() {
       ) : (
         <>
           {!data?.available && (
-            <div className="mb-8 border border-line-strong p-4 text-[14px]">
+            <div className="mb-6 rounded-xl border border-warn/40 bg-warn/10 p-4 text-[14px]">
               {t("dk.missing")}{" "}
               <Link to="/settings?tab=software" className="font-semibold underline underline-offset-4">
                 {t("settings.software")}
               </Link>
             </div>
           )}
-          <ul className="divide-y divide-line border-y border-line">
+          <Card>
+          <ul className="divide-y divide-line">
             {(data?.apps ?? []).map((a) => (
-              <li key={a.id} className="py-4 sm:px-2">
+              <li key={a.id} className="py-4 first:pt-1 last:pb-1">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-[18px] font-semibold tracking-[-0.02em]">{a.name}</span>
                       {a.container && <Badge tone={a.container.state === "running" ? "ok" : "warn"}>{a.container.state}</Badge>}
                     </div>
-                    <p className="text-[13px] text-muted">{a.description}</p>
+                    <p className="text-[14px] text-fg/80">{a.description}</p>
                     <Mono className="text-[12px] text-muted">{a.image}</Mono>
                     {a.container?.host_port && <span className="ml-3 text-[12px] text-muted">127.0.0.1:{a.container.host_port}</span>}
                   </div>
@@ -129,11 +130,12 @@ export function Docker() {
                   )}
                 </div>
                 {logs?.app === a.id && (
-                  <pre className="mt-3 max-h-72 overflow-auto border border-line bg-surface p-3 font-mono text-[12px] leading-5">{logs.text.trim() || t("logs.empty")}</pre>
+                  <pre className="mt-3 max-h-72 overflow-auto rounded-lg border border-line bg-bg p-3 font-mono text-[12px] leading-5">{logs.text.trim() || t("logs.empty")}</pre>
                 )}
               </li>
             ))}
           </ul>
+          </Card>
         </>
       )}
     </div>

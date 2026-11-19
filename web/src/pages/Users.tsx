@@ -5,7 +5,7 @@ import { api, ApiError, canAssign, ROLES, SIMPLE_ROLES, type UserRow } from "../
 import { formatTime } from "../lib/format";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, qk, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Field, Input, PageHeader, Skeleton, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Field, Input, PageHeader, Select, Skeleton, useToast } from "../ui/kit";
 
 export function Users() {
   const { t, locale } = useI18n();
@@ -160,18 +160,18 @@ function UserLine({
         </td>
         <td className="px-3">
           {manage ? (
-            <select
+            <Select
               aria-label={`${t("users.col.role")}: ${user.username}`}
               value={user.role}
               onChange={(e) => onPatch({ role: e.target.value })}
-              className="h-8 rounded-md border border-line bg-surface px-1.5 text-[13px]"
+              className="h-8 py-0 text-[13px]"
             >
               {options.map((r) => (
                 <option key={r} value={r}>
                   {t(`role.${r}` as TKey)}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
             t(`role.${user.role}` as TKey)
           )}
@@ -252,13 +252,13 @@ function AddUser({ roles, onDone }: { roles: readonly string[]; onDone: () => vo
         <Field label={t("users.password")} hint={t("setup.account.short")}>{(id) => <Input id={id} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={10} />}</Field>
         <Field label={t("users.col.role")}>
           {(id) => (
-            <select id={id} value={role} onChange={(e) => setRole(e.target.value)} className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[13px]">
+            <Select id={id} value={role} onChange={(e) => setRole(e.target.value)} className="w-full">
               {roles.map((r) => (
                 <option key={r} value={r}>
                   {t(`role.${r}` as TKey)}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </Field>
         {error && (

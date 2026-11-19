@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, type Accepted, type Template, type WwwMode } from "../lib/api";
 import { useI18n, type TKey } from "../lib/i18n";
-import { Button, Card, Field, Input, PageHeader, Skeleton, useToast } from "../ui/kit";
+import { Button, Card, Field, Input, PageHeader, Select, Skeleton, useToast } from "../ui/kit";
 
 const CATEGORY_ORDER = ["php", "nodejs", "python", "static", "infrastructure"];
 const WWW: WwwMode[] = ["off", "serve", "to_apex", "to_www"];
@@ -118,13 +118,13 @@ export function SiteNew() {
             </Field>
             <Field label={t("new.www")}>
               {(id) => (
-                <select id={id} value={www} onChange={(e) => setWww(e.target.value as WwwMode)} className="h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]">
+                <Select id={id} value={www} onChange={(e) => setWww(e.target.value as WwwMode)} className="w-full">
                   {WWW.map((w) => (
                     <option key={w} value={w}>
                       {t(`www.${w}` as TKey)}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </Field>
 
@@ -132,13 +132,13 @@ export function SiteNew() {
               <Field key={inp.key} label={inp.label}>
                 {(id) =>
                   inp.kind === "select" ? (
-                    <select id={id} value={values[inp.key] ?? ""} onChange={(e) => setValues({ ...values, [inp.key]: e.target.value })} className="h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]">
+                    <Select id={id} value={values[inp.key] ?? ""} onChange={(e) => setValues({ ...values, [inp.key]: e.target.value })} className="w-full">
                       {inp.options.map((o) => (
                         <option key={o} value={o}>
                           {o}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   ) : inp.kind === "bool" ? (
                     <input id={id} type="checkbox" checked={values[inp.key] === "true"} onChange={(e) => setValues({ ...values, [inp.key]: String(e.target.checked) })} className="size-4 accent-[var(--accent)]" />
                   ) : (

@@ -4,7 +4,7 @@ import { api, ApiError } from "../lib/api";
 import { formatTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, Mono, PageHeader, Select, useToast } from "../ui/kit";
 import { Empty, ListSkeleton, SecretBanner, useSites } from "../ui/host";
 
 interface DatabaseRow {
@@ -83,8 +83,8 @@ export function Databases() {
                       <span className="font-mono text-[15px] font-semibold">{d.name}</span>
                       <Badge>{d.engine === "mysql" ? "MySQL" : "PostgreSQL"}</Badge>
                     </div>
-                    <div className="mt-0.5 text-[12px] text-muted">
-                      {t("db.user")} <Mono className="text-[12px]">{d.db_user}</Mono>
+                    <div className="mt-0.5 text-[13px] text-muted">
+                      {t("db.user")} <Mono className="text-[13px]">{d.db_user}</Mono>
                       {siteName(d.site_id) && <> · {siteName(d.site_id)}</>} · {formatTime(d.created_at, locale)}
                     </div>
                   </div>
@@ -110,10 +110,10 @@ export function Databases() {
             <form onSubmit={submit} className="space-y-4">
               <Field label={t("db.engine")}>
                 {(id) => (
-                  <select id={id} value={engine} onChange={(e) => setEngine(e.target.value as typeof engine)} className="h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]">
+                  <Select id={id} value={engine} onChange={(e) => setEngine(e.target.value as typeof engine)} className="w-full">
                     <option value="mysql">MySQL / MariaDB</option>
                     <option value="postgres">PostgreSQL</option>
-                  </select>
+                  </Select>
                 )}
               </Field>
               <Field label={t("db.name")} hint={t("db.name_hint")} error={error}>
@@ -121,14 +121,14 @@ export function Databases() {
               </Field>
               <Field label={t("host.site")} optional={t("common.optional")}>
                 {(id) => (
-                  <select id={id} value={siteId} onChange={(e) => setSiteId(e.target.value)} className="h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]">
+                  <Select id={id} value={siteId} onChange={(e) => setSiteId(e.target.value)} className="w-full">
                     <option value="">—</option>
                     {(sites.data ?? []).map((s) => (
                       <option key={s.site.id} value={s.site.id}>
                         {s.site.domains.primary}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
               </Field>
               <Button type="submit" variant="primary" loading={create.isPending}>

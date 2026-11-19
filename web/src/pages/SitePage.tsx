@@ -7,7 +7,7 @@ import { api, ApiError, type Accepted, type ConfigVersion, type Drift, type Redi
 import { formatTime } from "../lib/format";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, Field, Input, Mono, PageHeader, Skeleton, Stat, useToast } from "../ui/kit";
+import { Badge, Button, Card, Field, Input, Mono, PageHeader, Select, Skeleton, Stat, useToast } from "../ui/kit";
 import { SecretBanner } from "../ui/host";
 import { SiteStatusBadge, daysLeft } from "../ui/site";
 
@@ -207,17 +207,17 @@ function MoveServer({ view }: { view: SiteView }) {
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
       <Mono>{view.driver}</Mono>
-      <select
+      <Select
         aria-label={t("site.move_to")}
         value={target}
         onChange={(e) => setTarget(e.target.value)}
-        className="h-7 rounded-md border border-line bg-raised px-2 text-xs text-fg focus:border-fg focus:outline-none focus:ring-2 focus:ring-accent"
+        className="h-8 py-0 text-[13px]"
       >
         <option value="">{t("site.move_to")}…</option>
         {others.map((s) => (
           <option key={s.kind} value={s.kind}>{s.kind}</option>
         ))}
-      </select>
+      </Select>
       <Button size="sm" disabled={!target || busy} loading={move.isPending} onClick={() => move.mutate()}>
         {t("site.move")}
       </Button>
@@ -484,7 +484,7 @@ function Pem({ id, value, onChange, placeholder }: { id: string; value: string; 
       placeholder={placeholder}
       rows={5}
       spellCheck={false}
-      className="w-full rounded-md border border-line bg-raised p-2 font-mono text-[12px] focus:border-fg focus:outline-none focus:ring-2 focus:ring-accent"
+      className="w-full rounded-lg border border-line-strong bg-raised p-3 font-mono text-[13px] text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
     />
   );
 }
@@ -546,24 +546,24 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
           <Field label={t("set.aliases")}>{(id) => <Input id={id} value={aliases} onChange={(e) => setAliases(e.target.value)} className="font-mono" disabled={!writable} spellCheck={false} />}</Field>
           <Field label={t("new.www")}>
             {(id) => (
-              <select id={id} value={www} onChange={(e) => setWww(e.target.value as WwwMode)} disabled={!writable} className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[13px]">
+              <Select id={id} value={www} onChange={(e) => setWww(e.target.value as WwwMode)} disabled={!writable} className="w-full">
                 {WWW.map((w) => (
                   <option key={w} value={w}>
                     {t(`www.${w}` as TKey)}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Field>
           <Field label={t("set.max_body")}>{(id) => <Input id={id} value={maxBody} onChange={(e) => setMaxBody(e.target.value.replace(/\D/g, ""))} inputMode="numeric" disabled={!writable} />}</Field>
           {s.backend.type === "php" && (
             <Field label={t("set.php")}>
               {(id) => (
-                <select id={id} value={php} onChange={(e) => setPhp(e.target.value)} disabled={!writable} className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[13px]">
+                <Select id={id} value={php} onChange={(e) => setPhp(e.target.value)} disabled={!writable} className="w-full">
                   {PHP_VERSIONS.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
-                </select>
+                </Select>
               )}
             </Field>
           )}
@@ -593,11 +593,11 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
             {hasWaf && (
               <Field label={t("prot.waf")} hint={t("prot.waf_hint")}>
                 {(id) => (
-                  <select id={id} value={waf} onChange={(e) => setWaf(e.target.value as typeof waf)} disabled={!writable} className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[13px]">
+                  <Select id={id} value={waf} onChange={(e) => setWaf(e.target.value as typeof waf)} disabled={!writable} className="w-full">
                     <option value="off">{t("prot.off")}</option>
                     <option value="detect">{t("prot.detect")}</option>
                     <option value="block">{t("prot.block")}</option>
-                  </select>
+                  </Select>
                 )}
               </Field>
             )}
@@ -616,10 +616,10 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
           <p className="mb-3 max-w-3xl text-[13px] text-muted">{t("adv.desc")}</p>
           <div className="grid gap-4 xl:grid-cols-2">
             <Field label={t("adv.server")} hint={t("adv.server_hint")} optional={t("common.optional")}>
-              {(id) => <textarea id={id} value={adv.server} onChange={(e) => setAdv({ ...adv, server: e.target.value })} rows={6} spellCheck={false} disabled={!writable || !can(me, "sites", "manage")} className="w-full rounded-md border border-line bg-surface p-2 font-mono text-[12px]" />}
+              {(id) => <textarea id={id} value={adv.server} onChange={(e) => setAdv({ ...adv, server: e.target.value })} rows={6} spellCheck={false} disabled={!writable || !can(me, "sites", "manage")} className="w-full rounded-lg border border-line-strong bg-raised p-3 font-mono text-[13px] text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40" />}
             </Field>
             <Field label={t("adv.location")} hint={t("adv.location_hint")} optional={t("common.optional")}>
-              {(id) => <textarea id={id} value={adv.location} onChange={(e) => setAdv({ ...adv, location: e.target.value })} rows={6} spellCheck={false} disabled={!writable || !can(me, "sites", "manage")} className="w-full rounded-md border border-line bg-surface p-2 font-mono text-[12px]" />}
+              {(id) => <textarea id={id} value={adv.location} onChange={(e) => setAdv({ ...adv, location: e.target.value })} rows={6} spellCheck={false} disabled={!writable || !can(me, "sites", "manage")} className="w-full rounded-lg border border-line-strong bg-raised p-3 font-mono text-[13px] text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40" />}
             </Field>
           </div>
         </Card>
@@ -632,11 +632,11 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
               <Input value={r.from} onChange={(e) => setRedirects(redirects.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} placeholder={t("set.from")} className="w-48 font-mono" disabled={!writable} spellCheck={false} />
               <ArrowRight className="size-3.5 text-muted" aria-hidden />
               <Input value={r.to} onChange={(e) => setRedirects(redirects.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} placeholder="https://… / /path" className="min-w-48 flex-1 font-mono" disabled={!writable} spellCheck={false} />
-              <select value={r.code} onChange={(e) => setRedirects(redirects.map((x, j) => (j === i ? { ...x, code: Number(e.target.value) } : x)))} disabled={!writable} className="h-8 rounded-md border border-line bg-surface px-1.5 text-[13px]">
+              <Select value={r.code} onChange={(e) => setRedirects(redirects.map((x, j) => (j === i ? { ...x, code: Number(e.target.value) } : x)))} disabled={!writable}>
                 {[301, 302, 307, 308].map((c) => (
                   <option key={c}>{c}</option>
                 ))}
-              </select>
+              </Select>
               <label className="flex items-center gap-1.5 text-xs text-muted">
                 <input type="checkbox" checked={r.match === "prefix"} onChange={(e) => setRedirects(redirects.map((x, j) => (j === i ? { ...x, match: e.target.checked ? "prefix" : "exact" } : x)))} disabled={!writable} />
                 {t("set.prefix")}

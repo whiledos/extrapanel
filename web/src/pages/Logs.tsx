@@ -3,7 +3,7 @@ import { RotateCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { api, ApiError, type ServiceRow } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { Button, PageHeader, Skeleton, useToast } from "../ui/kit";
+import { Button, PageHeader, Select, Skeleton, useToast } from "../ui/kit";
 import { formatSize, useSites } from "../ui/host";
 
 export function Logs() {
@@ -45,20 +45,20 @@ export function Logs() {
         <div className="mb-6 border border-line-strong p-4" role="status">
           <div className="mb-1 flex items-center justify-between gap-3">
             <h2 className="text-[13px] font-semibold">{t("ai.answer")}</h2>
-            <button type="button" className="text-[12px] text-muted hover:text-fg" onClick={() => setAnswer(null)}>
+            <button type="button" className="text-[13px] text-muted hover:text-fg" onClick={() => setAnswer(null)}>
               {t("host.done")}
             </button>
           </div>
           <p className="whitespace-pre-wrap text-[13px] leading-6">{answer}</p>
-          <p className="mt-2 text-[12px] text-muted">{t("ai.sent_note")}</p>
+          <p className="mt-2 text-[13px] text-muted">{t("ai.sent_note")}</p>
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <select
+        <Select
           aria-label={t("logs.source")}
           value={current}
           onChange={(e) => setSource(e.target.value)}
-          className="h-9 min-w-64 rounded-md border border-line-strong bg-raised px-2.5 font-mono text-[13px]"
+          className="min-w-64 font-mono"
         >
           {(sites.data ?? []).flatMap((s) => [
             <option key={`${s.site.id}e`} value={`site:${s.site.id}:error`}>
@@ -73,7 +73,7 @@ export function Logs() {
               {s.unit}
             </option>
           ))}
-        </select>
+        </Select>
         <Button variant="secondary" onClick={() => void log.refetch()} loading={log.isFetching}>
           <RotateCw className="size-4" />
           {t("logs.refresh")}
@@ -95,7 +95,7 @@ export function Logs() {
       ) : log.error ? (
         <p className="text-[14px] text-danger">{log.error instanceof ApiError ? log.error.message : t("err.generic")}</p>
       ) : (
-        <pre className="max-h-[70vh] min-h-48 overflow-auto border border-line-strong bg-surface p-4 font-mono text-[12px] leading-5">
+        <pre className="max-h-[70vh] min-h-48 overflow-auto rounded-lg border border-line-strong bg-surface p-4 font-mono text-[13px] leading-5">
           {log.data?.text.trim() ? log.data.text : t("logs.empty")}
         </pre>
       )}
@@ -134,20 +134,20 @@ function Traffic({ siteId }: { siteId: string }) {
       <h2 className="mb-3 text-[15px] font-semibold tracking-tight">{t("traffic.title")}</h2>
       <dl className="mb-5 flex flex-wrap gap-x-10 gap-y-3">
         <div>
-          <dt className="text-[12px] text-muted">{t("traffic.requests")}</dt>
+          <dt className="text-[13px] text-muted">{t("traffic.requests")}</dt>
           <dd className="text-3xl font-semibold tracking-[-0.04em] tabular-nums">{data.requests}</dd>
         </div>
         <div>
-          <dt className="text-[12px] text-muted">{t("traffic.sent")}</dt>
+          <dt className="text-[13px] text-muted">{t("traffic.sent")}</dt>
           <dd className="text-3xl font-semibold tracking-[-0.04em] tabular-nums">{formatSize(data.bytes)}</dd>
         </div>
         <div>
-          <dt className="text-[12px] text-muted">{t("traffic.bot_share")}</dt>
+          <dt className="text-[13px] text-muted">{t("traffic.bot_share")}</dt>
           <dd className="text-3xl font-semibold tracking-[-0.04em] tabular-nums">{share(data.bot_requests)}</dd>
         </div>
         {Object.entries(data.statuses).map(([code, n]) => (
           <div key={code}>
-            <dt className="text-[12px] text-muted">{code}</dt>
+            <dt className="text-[13px] text-muted">{code}</dt>
             <dd className={`text-3xl font-semibold tracking-[-0.04em] tabular-nums ${code === "5xx" && n > 0 ? "text-danger" : ""}`}>{n}</dd>
           </div>
         ))}
@@ -157,11 +157,11 @@ function Traffic({ siteId }: { siteId: string }) {
           .filter(([, rows]) => rows.length > 0)
           .map(([title, rows]) => (
             <div key={title}>
-              <h3 className="mb-1 text-[12px] font-medium text-muted">{title}</h3>
+              <h3 className="mb-1 text-[13px] font-medium text-muted">{title}</h3>
               <ul className="divide-y divide-line text-[13px]">
                 {rows.slice(0, 6).map(([name, n]) => (
                   <li key={name} className="flex justify-between gap-3 py-1">
-                    <span className="min-w-0 truncate font-mono text-[12px]">{name}</span>
+                    <span className="min-w-0 truncate font-mono text-[13px]">{name}</span>
                     <span className="tabular-nums text-muted">{n}</span>
                   </li>
                 ))}

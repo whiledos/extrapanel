@@ -138,7 +138,7 @@ export function Monitoring() {
                   <Badge tone={a.resolved_at ? "ok" : "danger"}>{a.resolved_at ? t("mon.resolved") : t("mon.open")}</Badge>
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px]">{a.message}</div>
-                    <div className="text-[12px] text-muted tabular-nums">{formatTime(a.opened_at, locale)}</div>
+                    <div className="text-[13px] text-muted tabular-nums">{formatTime(a.opened_at, locale)}</div>
                   </div>
                 </li>
               ))}

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
-import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, PageHeader, useToast } from "../ui/kit";
+import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, PageHeader, Select, useToast } from "../ui/kit";
 import { Empty, ListSkeleton, SiteSelect, useSiteChoice } from "../ui/host";
 
 interface Firewall {
@@ -97,7 +97,7 @@ export function Security() {
                 r
                   ? [
                       <li key={r.number} className="flex items-center gap-3 py-2.5">
-                        <span className="w-6 text-right font-mono text-[12px] text-muted tabular-nums">{r.number}</span>
+                        <span className="w-6 text-right font-mono text-[13px] text-muted tabular-nums">{r.number}</span>
                         <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{r.text}</span>
                         {manage && (
                           <ConfirmButton size="sm" variant="ghost" armedLabel={` — ${t("host.sure")}`} onConfirm={() => remove.mutate(r.number)}>
@@ -110,7 +110,7 @@ export function Security() {
               )}
             </ul>
           )}
-          {data && !data.active && manage && <p className="mt-4 text-[12px] text-muted">{t("fw.enable_hint")}</p>}
+          {data && !data.active && manage && <p className="mt-4 text-[13px] text-muted">{t("fw.enable_hint")}</p>}
         </Card>
 
         <Dialog open={adding} onClose={() => setAdding(false)} title={t("fw.add")}>
@@ -118,18 +118,18 @@ export function Security() {
               <div className="grid grid-cols-2 gap-3">
                 <Field label={t("fw.action")}>
                   {(id) => (
-                    <select id={id} value={action} onChange={(e) => setAction(e.target.value as typeof action)} className="h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]">
+                    <Select id={id} value={action} onChange={(e) => setAction(e.target.value as typeof action)} className="w-full">
                       <option value="allow">{t("fw.allow")}</option>
                       <option value="deny">{t("fw.deny")}</option>
-                    </select>
+                    </Select>
                   )}
                 </Field>
                 <Field label={t("fw.proto")}>
                   {(id) => (
-                    <select id={id} value={proto} onChange={(e) => setProto(e.target.value as typeof proto)} className="h-8 w-full rounded-md border border-line bg-raised px-2 text-[13px]">
+                    <Select id={id} value={proto} onChange={(e) => setProto(e.target.value as typeof proto)} className="w-full">
                       <option value="tcp">TCP</option>
                       <option value="udp">UDP</option>
-                    </select>
+                    </Select>
                   )}
                 </Field>
               </div>
@@ -176,7 +176,7 @@ function Audit() {
               </Badge>
               <div className="min-w-0">
                 <div className="text-[14px] font-medium">{t(`sec.check.${c.id}` as TKey)}</div>
-                <div className="text-[12px] text-muted">{c.detail}</div>
+                <div className="text-[13px] text-muted">{c.detail}</div>
               </div>
             </li>
           ))}
@@ -217,7 +217,7 @@ function Fail2ban({ manage }: { manage: boolean }) {
             <li key={j.name} className="py-3">
               <div className="flex items-baseline justify-between">
                 <span className="font-mono text-[14px] font-semibold">{j.name}</span>
-                <span className="text-[12px] text-muted tabular-nums">
+                <span className="text-[13px] text-muted tabular-nums">
                   {t("sec.banned", { now: j.currently_banned, total: j.total_banned })}
                 </span>
               </div>
@@ -278,11 +278,11 @@ function MalwareScan({ manage }: { manage: boolean }) {
         <Button variant="primary" disabled={!choice.id} loading={scan.isPending} onClick={() => scan.mutate()}>
           {t("scan.run")}
         </Button>
-        {scan.isPending && <span className="text-[12px] text-muted">{t("scan.wait")}</span>}
+        {scan.isPending && <span className="text-[13px] text-muted">{t("scan.wait")}</span>}
       </div>
       {result && (
         <>
-          <p className="mb-2 text-[12px] text-muted">{t("scan.engine", { engine: result.engine })}</p>
+          <p className="mb-2 text-[13px] text-muted">{t("scan.engine", { engine: result.engine })}</p>
           {result.findings.length === 0 ? (
             <p className="text-[14px] text-ok">{t("scan.clean")}</p>
           ) : (
@@ -292,8 +292,8 @@ function MalwareScan({ manage }: { manage: boolean }) {
                 return (
                   <li key={`${f.path}${f.signature}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-mono text-[12px]">{f.path}</div>
-                      <div className="text-[12px] text-danger">{f.signature}</div>
+                      <div className="truncate font-mono text-[13px]">{f.path}</div>
+                      <div className="text-[13px] text-danger">{f.signature}</div>
                     </div>
                     {isLocked ? (
                       <Button size="sm" variant="ghost" onClick={() => lock.mutate({ path: `${f.path}.xp-quarantine`, restore: true })}>
@@ -309,7 +309,7 @@ function MalwareScan({ manage }: { manage: boolean }) {
               })}
             </ul>
           )}
-          {result.truncated && <p className="mt-2 text-[12px] text-muted">{t("scan.truncated")}</p>}
+          {result.truncated && <p className="mt-2 text-[13px] text-muted">{t("scan.truncated")}</p>}
         </>
       )}
     </Card>

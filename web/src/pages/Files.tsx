@@ -94,7 +94,7 @@ export function Files() {
           onChange={(e) => setEditing({ ...editing, text: e.target.value })}
           spellCheck={false}
           aria-label={editing.path}
-          className="h-[60vh] w-full resize-y border border-line-strong bg-surface p-4 font-mono text-[13px] leading-5 focus:outline-none focus:ring-2 focus:ring-accent"
+          className="h-[60vh] w-full resize-y leading-5 rounded-lg border border-line-strong bg-raised p-3 font-mono text-[13px] text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
         />
         <div className="mt-4 flex gap-2">
           {write && (
@@ -172,8 +172,8 @@ export function Files() {
               >
                 {e.name}
               </button>
-              <span className="hidden w-20 text-right text-[12px] text-muted tabular-nums sm:block">{e.kind === "file" ? formatSize(e.size) : ""}</span>
-              <span className="hidden w-36 text-right text-[12px] text-muted tabular-nums md:block">{formatTime(e.mtime, locale)}</span>
+              <span className="hidden w-20 text-right text-[13px] text-muted tabular-nums sm:block">{e.kind === "file" ? formatSize(e.size) : ""}</span>
+              <span className="hidden w-36 text-right text-[13px] text-muted tabular-nums md:block">{formatTime(e.mtime, locale)}</span>
               {can(me, "files", "manage") && (
                 <ConfirmButton size="sm" variant="ghost" armedLabel={` — ${t("host.sure")}`} onConfirm={() => remove.mutate(join(dir, e.name))}>
                   {t("host.delete")}
