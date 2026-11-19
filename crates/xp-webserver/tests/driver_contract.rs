@@ -521,7 +521,16 @@ fn advanced_directives_cannot_break_out_of_their_block_or_load_code() {
     let ok = |server: &str, location: &str| Advanced { server: server.into(), location: location.into() }.validate();
     assert!(ok("add_header X-A \"{ not a block }\" always;", "").is_ok(), "braces inside quotes are text");
     assert!(ok("location /a { return 204; }", "proxy_set_header X $y;").is_ok());
-    for bad in ["} server { listen 80; ", "location /a {", "add_header X \"unterminated;", "load_module modules/x.so;", "perl_set $x 'sub {}';", "access_by_lua_block { }", "user root;", "x\u{0}y"] {
+    for bad in [
+        "} server { listen 80; ",
+        "location /a {",
+        "add_header X \"unterminated;",
+        "load_module modules/x.so;",
+        "perl_set $x 'sub {}';",
+        "access_by_lua_block { }",
+        "user root;",
+        "x\u{0}y",
+    ] {
         assert!(ok(bad, "").is_err() && ok("", bad).is_err(), "{bad:?}");
     }
     assert!(ok(&"a;\n".repeat(5000), "").is_err(), "length is capped");

@@ -335,7 +335,7 @@ impl Advanced {
             let (mut depth, mut quote) = (0i32, None::<char>);
             for c in text.chars() {
                 match (quote, c) {
-                    (None, '\''  | '"') => quote = Some(c),
+                    (None, '\'' | '"') => quote = Some(c),
                     (Some(q), c) if c == q => quote = None,
                     (None, '{') => depth += 1,
                     (None, '}') => {
@@ -358,7 +358,18 @@ impl Advanced {
                     || name.starts_with("lua_")
                     || name.contains("_by_lua")
                     || name.starts_with("js_")
-                    || matches!(name, "load_module" | "include" | "ssl_engine" | "daemon" | "user" | "env" | "pid" | "ssl_certificate_key" | "ssl_certificate");
+                    || matches!(
+                        name,
+                        "load_module"
+                            | "include"
+                            | "ssl_engine"
+                            | "daemon"
+                            | "user"
+                            | "env"
+                            | "pid"
+                            | "ssl_certificate_key"
+                            | "ssl_certificate"
+                    );
                 if banned {
                     return Err(Error::invalid(format!("the directive '{name}' is not allowed in advanced settings")));
                 }

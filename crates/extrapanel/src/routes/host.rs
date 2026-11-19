@@ -29,6 +29,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/stack", get(stack_status))
         .route("/stack/{id}/install", post(stack_install))
+        .route("/stack/{id}/plan", get(stack_plan))
         .route("/databases", get(db_list).post(db_create))
         .route("/databases/{id}", delete(db_delete))
         .route("/databases/{id}/password", post(db_password))
@@ -137,6 +138,7 @@ fn catalogue() -> Vec<(Component, &'static str, &'static str)> {
         (Component::Docker, "Docker", "runtime"),
         (Component::WpCli, "WP-CLI (WordPress tools)", "runtime"),
         (Component::PowerDns, "PowerDNS (name server)", "dns"),
+        (Component::Bind, "BIND (name server)", "dns"),
         (Component::Restic, "restic (offsite backups)", "data"),
         (Component::WafNginx, "Firewall rules for nginx (ModSecurity + OWASP CRS)", "security"),
         (Component::WafApache, "Firewall rules for Apache (ModSecurity + OWASP CRS)", "security"),
@@ -1171,4 +1173,14 @@ async fn site_quarantine(
     )
     .await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// What installing a component would bring: package names and the versions apt would choose.
+async fn stack_plan(State(state): State<AppState>, auth: Authed, Path(id): Path<String>) -> ApiResult<Json<Value>> {
+    auth.require(Section::Settings, Level::Manage)?;
+    let component = parse_component(&id)?;
+    let xp_rpc::StackResponse::Plan { packages, note } = state.agent.slow(150).stack(StackRequest::Plan { component }).await? else {
+        return Err(Error::Internal("unexpected agent response".into()).into());
+    };
+    Ok(Json(json!({ "packages": packages, "note": note })))
 }

@@ -368,8 +368,9 @@ async fn installing_nginx_wires_the_include_and_starts_it() {
     let include = std::fs::read_to_string(dir.path().join("etc/nginx/conf.d/extrapanel.conf")).unwrap();
     assert!(include.contains("main.con[f];"), "{include}");
     let cmds = runner.commands();
-    assert_eq!(cmds[0], "apt-get update -q");
-    assert!(cmds[1].starts_with("apt-get install -y -q --no-install-recommends nginx"));
+    // package management runs outside the agent's own sandbox
+    assert!(cmds[0].starts_with("systemd-run --quiet --wait --collect --pipe") && cmds[0].ends_with("apt-get update -q"), "{}", cmds[0]);
+    assert!(cmds[1].starts_with("systemd-run ") && cmds[1].contains("apt-get install -y -q --no-install-recommends nginx"), "{}", cmds[1]);
     assert_eq!(cmds.last().unwrap(), "systemctl enable --now nginx.service");
 
     let php = StackRequest::Install { component: Component::Php("8.4;x".into()) };
@@ -452,7 +453,9 @@ async fn nginx_with_apache_moves_apache_to_loopback_and_refuses_when_apache_serv
 async fn dns_zones_are_validated_rendered_and_loaded_with_pdnsutil() {
     use xp_core::dns::{Record, RecordType};
     let (dir, h, runner, _) = setup(|c| {
-        if c.program == "ip" && c.args.contains(&"-4".to_string()) {
+        if c.program == "dpkg-query" && c.args.iter().any(|a| a == "pdns-server") {
+            CommandOutput { success: true, stdout: "install ok installed".into(), stderr: String::new() }
+        } else if c.program == "ip" && c.args.contains(&"-4".to_string()) {
             CommandOutput { success: true, stdout: "1.1.1.1 via 10.0.0.1 dev eth0 src 203.0.113.7 uid 0\n".into(), stderr: String::new() }
         } else if c.program == "ip" {
             CommandOutput::failed("Network is unreachable")
@@ -508,7 +511,7 @@ async fn installing_powerdns_frees_port_53_and_switches_to_its_sqlite_backend() 
     assert!(matches!(call(&h, Request::Stack(req)).await, Response::Stack(StackResponse::Installed { .. })));
     let cmds = runner.commands();
     let resolved = cmds.iter().position(|c| c == "systemctl restart systemd-resolved.service").expect("the stub listener must go first");
-    let apt = cmds.iter().position(|c| c.starts_with("apt-get install")).unwrap();
+    let apt = cmds.iter().position(|c| c.contains("apt-get install")).unwrap();
     assert!(resolved < apt, "port 53 is freed before the package starts the server");
     let stub = std::fs::read_to_string(dir.path().join("etc/systemd/resolved.conf.d/extrapanel-dns.conf")).unwrap();
     assert!(stub.contains("DNSStubListener=no"));
@@ -826,7 +829,8 @@ async fn a_signed_release_is_verified_unpacked_and_switched_to() {
         "downloads insist on https"
     );
     // the default source is the Forgejo releases: the list comes from its API, the files from the release tag
-    assert!(cmds.iter().any(|c| c.starts_with("curl") && c.ends_with("https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/releases?limit=1&draft=false&pre-release=false")));
+    assert!(cmds.iter().any(|c| c.starts_with("curl")
+        && c.ends_with("https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/releases?limit=1&draft=false&pre-release=false")));
     for f in ["SHA256SUMS", "SHA256SUMS.sig"] {
         let url = format!("https://git.whiledo.xyz/whileAI/extrapanel/releases/download/v9.9.9/{f}");
         assert!(cmds.iter().any(|c| c.starts_with("curl") && c.ends_with(&url)), "{url}");
@@ -868,7 +872,7 @@ async fn anything_that_fails_verification_is_never_installed() {
 async fn rollback_goes_to_the_newest_older_release() {
     let (dir, h, runner, _) = setup(|_| CommandOutput::ok());
     // the running version is the middle one: rollback never goes to it or to a newer release
-    for v in ["0.0.5", "0.0.9", env!("CARGO_PKG_VERSION"), "0.2.0"] {
+    for v in ["0.0.5", "0.0.9", env!("CARGO_PKG_VERSION"), "99.0.0"] {
         std::fs::create_dir_all(dir.path().join("opt/extrapanel/releases").join(v)).unwrap();
     }
     std::fs::create_dir_all(dir.path().join("var/lib/extrapanel")).unwrap();
@@ -1148,4 +1152,96 @@ async fn wordpress_status_reads_versions_and_available_updates() {
     assert!(installed);
     assert_eq!((version.as_deref(), core_update.as_deref()), (Some("6.6.1"), Some("6.7.2")));
     assert_eq!(plugins[0].update, "available");
+}
+
+#[tokio::test]
+async fn bind_is_installed_as_an_authoritative_server_and_loads_checked_zones() {
+    let (dir, h, runner, _) = setup(|c| {
+        // BIND is the installed server; PowerDNS is not
+        if c.program == "dpkg-query" {
+            return if c.args.iter().any(|a| a == "bind9") {
+                CommandOutput { success: true, stdout: "install ok installed".into(), stderr: String::new() }
+            } else {
+                CommandOutput::failed("no packages found")
+            };
+        }
+        CommandOutput::ok()
+    });
+    // the conflict check sees bind9 as installed, so use a fresh host for the install itself
+    let (idir, ih, irunner, _) = setup(|_| CommandOutput::ok());
+    let req = StackRequest::Install { component: Component::Bind };
+    assert!(matches!(call(&ih, Request::Stack(req)).await, Response::Stack(StackResponse::Installed { .. })));
+    let cmds = irunner.commands();
+    assert!(cmds.iter().any(|c| c.contains("apt-get install") && c.contains("bind9 bind9-utils")), "{cmds:?}");
+    let options = std::fs::read_to_string(idir.path().join("etc/bind/named.conf.options")).unwrap();
+    assert!(options.contains("recursion no;") && options.contains("allow-transfer { none; }"), "an open resolver must never ship");
+    let local = std::fs::read_to_string(idir.path().join("etc/bind/named.conf.local")).unwrap();
+    assert!(local.contains("etc/bind/extrapanel/zones.conf"));
+    assert!(cmds.contains(&"systemctl restart named.service".to_string()));
+
+    // zones: checked before they are used, then BIND is told
+    let zone =
+        DnsRequest::SetZone { zone: "example.com".into(), serial: 2026111901, primary_ns: "ns1.example.com".into(), records: Vec::new() };
+    assert!(matches!(call(&h, Request::Dns(zone)).await, Response::Dns(DnsResponse::Done)));
+    let cmds = runner.commands();
+    let check = cmds.iter().position(|c| c.starts_with("named-checkzone example.com")).expect("zone is checked first");
+    let reload = cmds.iter().position(|c| c == "rndc reload example.com").expect("BIND is told");
+    assert!(check < reload && cmds.contains(&"rndc reconfig".to_string()));
+    assert!(!cmds.iter().any(|c| c.starts_with("pdnsutil")), "PowerDNS tools stay out of it");
+    let conf = std::fs::read_to_string(dir.path().join("etc/bind/extrapanel/zones.conf")).unwrap();
+    assert!(conf.contains("zone \"example.com\""));
+    let Response::Dns(DnsResponse::Status { server, zones, .. }) = call(&h, Request::Dns(DnsRequest::Status)).await else { panic!() };
+    assert_eq!((server.as_deref(), zones.as_slice()), (Some("bind"), ["example.com".to_string()].as_slice()));
+
+    // a zone BIND rejects is not kept
+    let (_, bad, _, _) = setup(|c| match c.program.as_str() {
+        "dpkg-query" if c.args.iter().any(|a| a == "bind9") => {
+            CommandOutput { success: true, stdout: "install ok installed".into(), stderr: String::new() }
+        }
+        "dpkg-query" => CommandOutput::failed("none"),
+        "named-checkzone" => CommandOutput::failed("zone example.com/IN: loading from master file failed"),
+        _ => CommandOutput::ok(),
+    });
+    let zone = DnsRequest::SetZone { zone: "example.com".into(), serial: 1, primary_ns: "ns1.example.com".into(), records: Vec::new() };
+    assert!(is_err(&call(&bad, Request::Dns(zone)).await));
+}
+
+#[tokio::test]
+async fn only_one_dns_server_can_own_port_53() {
+    let (_d, h, runner, _) = setup(|c| {
+        if c.program == "dpkg-query" && c.args.iter().any(|a| a == "pdns-server") {
+            CommandOutput { success: true, stdout: "install ok installed".into(), stderr: String::new() }
+        } else {
+            CommandOutput::ok()
+        }
+    });
+    let r = call(&h, Request::Stack(StackRequest::Install { component: Component::Bind })).await;
+    assert!(matches!(r, Response::Error(e) if e.code == "conflict"));
+    assert!(!runner.commands().iter().any(|c| c.contains("apt-get install")), "nothing is installed after a refusal");
+}
+#[tokio::test]
+async fn the_install_plan_lists_packages_and_versions_without_changing_anything() {
+    let (_d, h, runner, _) = setup(|c| {
+        if c.program == "systemd-run" && c.args.iter().any(|a| a == "-s") {
+            let out = "NOTE: This is only a simulation!\nInst nginx-common (1.26.3-3 Debian:13/stable [all])\nInst nginx (1.26.3-3 Debian:13/stable [amd64])\nConf nginx (1.26.3-3 Debian:13/stable [amd64])\n";
+            CommandOutput { success: true, stdout: out.into(), stderr: String::new() }
+        } else {
+            CommandOutput::ok()
+        }
+    });
+    let Response::Stack(StackResponse::Plan { packages, .. }) =
+        call(&h, Request::Stack(StackRequest::Plan { component: Component::Nginx })).await
+    else {
+        panic!()
+    };
+    assert_eq!(packages.iter().map(|p| (p.name.as_str(), p.main)).collect::<Vec<_>>(), [("nginx", true), ("nginx-common", false)]);
+    assert_eq!(packages[0].version, "1.26.3-3");
+    assert!(runner.commands().iter().all(|c| c.contains(" -s ")), "a plan only simulates: {:?}", runner.commands());
+
+    let Response::Stack(StackResponse::Plan { packages, note }) =
+        call(&h, Request::Stack(StackRequest::Plan { component: Component::WpCli })).await
+    else {
+        panic!()
+    };
+    assert!(packages.is_empty() && note.is_some());
 }

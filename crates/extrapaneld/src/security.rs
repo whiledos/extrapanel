@@ -278,7 +278,7 @@ impl AgentHandler {
             if running { "fail2ban is running" } else { "fail2ban is not running: repeated login attempts are not blocked" },
         ));
 
-        let upg = self.runner.run(&Command::new("apt-get", &["-s", "-q", "upgrade"]).timeout(120)).await?;
+        let upg = self.runner.run(&crate::ops::apt(&["-s", "-q", "upgrade"]).timeout(120)).await?;
         let pending = upg.stdout.lines().filter(|l| l.starts_with("Inst ")).count();
         out.push(check(
             "updates",

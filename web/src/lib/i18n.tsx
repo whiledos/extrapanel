@@ -1,9 +1,11 @@
+import { uk } from "./i18n-uk";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
-export type Locale = "en" | "ru";
+export type Locale = "en" | "ru" | "uk";
 export const LOCALES: { id: Locale; label: string }[] = [
   { id: "en", label: "English" },
   { id: "ru", label: "Русский" },
+  { id: "uk", label: "Українська" },
 ];
 
 const en = {
@@ -39,6 +41,12 @@ const en = {
   "nav.jobs": "Tasks",
   "nav.settings": "Settings",
   "nav.more": "More",
+  "plan.title": "Install {name}",
+  "plan.will": "Will be installed",
+  "plan.deps": "{n} more packages it depends on",
+  "plan.none": "No system packages: the panel downloads and checks it itself.",
+  "plan.confirm": "Install",
+  "plan.cancel": "Cancel",
   "wp.secret": "New password for {user}. Copy it now: it is not stored.",
   "wp.version": "Version",
   "wp.plugins": "Plugins",
@@ -402,8 +410,9 @@ const en = {
   "sites.https.none": "HTTP only",
   "sites.https.days": "{n} d left",
   "dns.pick": "Pick a zone on the left to see its records.",
-  "dns.not_installed": "The name server (PowerDNS) is not installed yet.",
+  "dns.not_installed": "No name server is installed yet. Pick BIND (the classic one) or PowerDNS; only one can use port 53.",
   "dns.install": "Install PowerDNS",
+  "dns.install_bind": "Install BIND",
   "dns.firewall_hint": "Open port 53 (TCP and UDP) in the firewall so other servers can ask this one, and point your registrar's name servers here.",
   "dns.zones": "Zones",
   "dns.no_zones": "No zones yet. Add a domain to serve its DNS from this server.",
@@ -732,6 +741,12 @@ const ru: Record<TKey, string> = {
   "nav.jobs": "Задачи",
   "nav.settings": "Настройки",
   "nav.more": "Ещё",
+  "plan.title": "Установить {name}",
+  "plan.will": "Будет установлено",
+  "plan.deps": "Ещё пакетов, от которых он зависит: {n}",
+  "plan.none": "Системные пакеты не нужны: панель скачивает и проверяет это сама.",
+  "plan.confirm": "Установить",
+  "plan.cancel": "Отмена",
   "wp.secret": "Новый пароль для {user}. Скопируйте его сейчас: он не хранится.",
   "wp.version": "Версия",
   "wp.plugins": "Плагины",
@@ -1095,8 +1110,9 @@ const ru: Record<TKey, string> = {
   "sites.https.none": "Только HTTP",
   "sites.https.days": "ещё {n} дн.",
   "dns.pick": "Выберите зону слева, чтобы увидеть её записи.",
-  "dns.not_installed": "DNS-сервер (PowerDNS) ещё не установлен.",
+  "dns.not_installed": "DNS-сервер ещё не установлен. Выберите BIND (классический) или PowerDNS: порт 53 может занять только один.",
   "dns.install": "Установить PowerDNS",
+  "dns.install_bind": "Установить BIND",
   "dns.firewall_hint": "Откройте порт 53 (TCP и UDP) в файрволе, чтобы другие серверы могли спрашивать этот, и укажите у регистратора его серверы имён.",
   "dns.zones": "Зоны",
   "dns.no_zones": "Зон пока нет. Добавьте домен, чтобы его DNS обслуживал этот сервер.",
@@ -1390,7 +1406,7 @@ const ru: Record<TKey, string> = {
   "pal.open": "Поиск",
 };
 
-export const dictionaries: Record<Locale, Record<TKey, string>> = { en, ru };
+export const dictionaries: Record<Locale, Record<TKey, string>> = { en, ru, uk };
 
 /** Titles are stored by the server in English; known job kinds are shown translated. */
 export function jobTitle(t: (key: TKey) => string, job: { kind: string; title: string }): string {
@@ -1401,11 +1417,12 @@ export function jobTitle(t: (key: TKey) => string, job: { kind: string; title: s
 export function detectLocale(): Locale {
   try {
     const saved = localStorage.getItem("xp.locale");
-    if (saved === "en" || saved === "ru") return saved;
+    if (saved === "en" || saved === "ru" || saved === "uk") return saved;
   } catch {
     /* storage unavailable */
   }
-  return typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ru") ? "ru" : "en";
+  const lang = typeof navigator !== "undefined" ? navigator.language.toLowerCase() : "en";
+  return lang.startsWith("uk") ? "uk" : lang.startsWith("ru") ? "ru" : "en";
 }
 
 export function translate(locale: Locale, key: TKey, vars?: Record<string, string | number>): string {

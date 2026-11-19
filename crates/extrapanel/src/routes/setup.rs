@@ -16,7 +16,7 @@ use crate::error::ApiResult;
 use crate::session::{ClientAddr, session_cookie, user_agent};
 use crate::state::AppState;
 
-pub const LANGUAGES: [&str; 2] = ["en", "ru"];
+pub const LANGUAGES: [&str; 3] = ["en", "ru", "uk"];
 
 pub fn router() -> Router<AppState> {
     Router::new()

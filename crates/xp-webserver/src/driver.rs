@@ -45,7 +45,10 @@ impl Layout {
             php_run: p("run/php"),
             cache_root: p("var/cache/extrapanel"),
             acme_root: p("var/lib/extrapanel/acme"),
-            listen_ip: std::fs::read_to_string(p("etc/extrapanel/listen-ip")).ok().map(|s| s.trim().to_string()).filter(|s| s.parse::<std::net::IpAddr>().is_ok()),
+            listen_ip: std::fs::read_to_string(p("etc/extrapanel/listen-ip"))
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| s.parse::<std::net::IpAddr>().is_ok()),
         }
     }
 

@@ -14,7 +14,7 @@ use xp_core::{Error, Result, validate};
 use xp_rpc::{
     BackupInfo, BackupRequest, BackupResponse, CertRequest, CertResponse, Component, ComponentState, CronEntry, CronRequest, CronResponse,
     DbEngine, DbRequest, DbResponse, DeployRequest, DeployResponse, FirewallRequest, FirewallResponse, FsEntry, FsKind, FsRequest,
-    FsResponse, LogKind, LogRequest, LogResponse, Proto, Request, Runtime, SecurityRequest, StackRequest, StackResponse,
+    FsResponse, LogKind, LogRequest, LogResponse, PlannedPackage, Proto, Request, Runtime, SecurityRequest, StackRequest, StackResponse,
 };
 use xp_webserver::pipeline::write_atomic;
 use xp_webserver::{Command, driver_for};
@@ -83,6 +83,38 @@ pub fn describe(request: &Request) -> String {
         Request::Deploy(DeployRequest::CloneFiles { from_owner, to_owner, .. }) => format!("{from_owner} -> {to_owner}"),
         _ => String::new(),
     }
+}
+
+/// Package management runs in a transient systemd unit of its own, as an ordinary root command.
+/// Inside the agent's own sandbox (seccomp filters, no-new-privileges) apt's download methods die
+/// with "signal 31" and its `_apt` privilege drop fails, so nothing would ever install.
+pub(crate) fn apt(args: &[&str]) -> Command {
+    let mut full = vec![
+        "--quiet",
+        "--wait",
+        "--collect",
+        "--pipe",
+        "--setenv=DEBIAN_FRONTEND=noninteractive",
+        "--setenv=NEEDRESTART_MODE=a",
+        "apt-get",
+    ];
+    full.extend_from_slice(args);
+    Command::new("systemd-run", &full)
+}
+
+/// `Inst nginx (1.26.3-3 Debian:13/stable [amd64])` lines of `apt-get -s install`, main packages first.
+pub(crate) fn parse_plan(output: &str, main: &[String]) -> Vec<PlannedPackage> {
+    let mut packages: Vec<PlannedPackage> = output
+        .lines()
+        .filter_map(|l| l.strip_prefix("Inst "))
+        .filter_map(|rest| {
+            let name = rest.split_whitespace().next()?.to_string();
+            let version = rest.split_once(" (")?.1.split_whitespace().next()?.to_string();
+            Some(PlannedPackage { main: main.contains(&name), name, version })
+        })
+        .collect();
+    packages.sort_by_key(|p| (!p.main, p.name.clone()));
+    packages
 }
 
 pub(crate) fn system_root(h: &AgentHandler) -> PathBuf {
@@ -157,12 +189,34 @@ impl AgentHandler {
                 }
                 Ok(StackResponse::Status { components: out })
             }
+            StackRequest::Plan { component } => {
+                component.validate()?;
+                self.plan_component(&component).await
+            }
             StackRequest::Install { component } => {
                 component.validate()?;
                 let output = self.install_component(&component).await?;
                 Ok(StackResponse::Installed { component, output })
             }
         }
+    }
+
+    /// Asks apt what it would do (`-s` changes nothing) and reports the packages and their versions.
+    async fn plan_component(&self, component: &Component) -> Result<StackResponse> {
+        let main = component.packages();
+        if main.is_empty() {
+            return Ok(StackResponse::Plan {
+                packages: Vec::new(),
+                note: Some("downloaded and checked by the panel; no system packages".into()),
+            });
+        }
+        let mut args: Vec<&str> = vec!["-s", "-q", "install", "-y", "--no-install-recommends"];
+        args.extend(main.iter().map(String::as_str));
+        let out = self.runner.run(&apt(&args).timeout(120)).await?;
+        let packages = parse_plan(&out.stdout, &main);
+        let note = (!out.success && packages.is_empty())
+            .then(|| "apt could not plan this one yet (for example its repository is added during the install)".to_string());
+        Ok(StackResponse::Plan { packages, note })
     }
 
     async fn install_component(&self, component: &Component) -> Result<String> {
@@ -176,16 +230,19 @@ impl AgentHandler {
         if *component == Component::NginxApache {
             self.ensure_no_standalone_apache_sites()?;
         }
-        if *component == Component::PowerDns {
+        if matches!(component, Component::PowerDns | Component::Bind) {
+            self.ensure_one_dns_server(if *component == Component::Bind { crate::dns::Server::Bind } else { crate::dns::Server::PowerDns })
+                .await?;
             self.free_dns_port().await?;
         }
-        let update = Command::new("apt-get", &["update", "-q"]).env("DEBIAN_FRONTEND", "noninteractive").timeout(300);
+        let update = apt(&["update", "-q"]).timeout(300);
         let out = self.runner.run(&update).await?;
         log.push_str(&out.combined());
 
-        let mut args: Vec<String> = ["install", "-y", "-q", "--no-install-recommends"].iter().map(|s| s.to_string()).collect();
-        args.extend(component.packages());
-        let install = Command::with_args("apt-get", args).env("DEBIAN_FRONTEND", "noninteractive").timeout(1200);
+        let mut args: Vec<&str> = vec!["install", "-y", "-q", "--no-install-recommends"];
+        let packages = component.packages();
+        args.extend(packages.iter().map(String::as_str));
+        let install = apt(&args).timeout(1200);
         let out = self.runner.run(&install).await?;
         if !out.success {
             return Err(Error::Internal(format!("apt-get install failed: {}", tail(&out.combined(), 1500))));
@@ -211,6 +268,7 @@ impl AgentHandler {
                 self.run_ok(Command::new("a2enconf", &["extrapanel"])).await?;
             }
             Component::PowerDns => self.configure_powerdns().await?,
+            Component::Bind => self.configure_bind().await?,
             Component::WafNginx | Component::WafApache => {
                 // the package ships the recommended engine settings under another name
                 let conf = root.join("etc/modsecurity");

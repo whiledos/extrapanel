@@ -161,6 +161,7 @@ pub const COMPONENT_IDS: &[&str] = &[
     "ufw",
     "fail2ban",
     "powerdns",
+    "bind",
     "restic",
     "waf_nginx",
     "waf_apache",

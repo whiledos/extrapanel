@@ -95,7 +95,9 @@ pub async fn set(State(state): State<AppState>, auth: Authed, Json(body): Json<S
     }
     if let Some(cur) = stored(&state).await? {
         if state.store.site(&cur.site_id).await?.is_some() {
-            return Err(Error::Conflict(format!("the panel already has the domain {}; remove that site first to change it", cur.domain)).into());
+            return Err(
+                Error::Conflict(format!("the panel already has the domain {}; remove that site first to change it", cur.domain)).into()
+            );
         }
     }
     let email = body
@@ -138,7 +140,10 @@ pub async fn set(State(state): State<AppState>, auth: Authed, Json(body): Json<S
             created_by: Some(auth.0.user.id.clone()),
         })
         .await?;
-    state.store.set_setting(setting_keys::PANEL_DOMAIN, &serde_json::to_string(&Stored { domain: domain.clone(), site_id: site_id.clone() })?).await?;
+    state
+        .store
+        .set_setting(setting_keys::PANEL_DOMAIN, &serde_json::to_string(&Stored { domain: domain.clone(), site_id: site_id.clone() })?)
+        .await?;
     let _ = state
         .store
         .append_audit(&AuditEntry {

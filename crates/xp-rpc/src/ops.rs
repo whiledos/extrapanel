@@ -24,6 +24,9 @@ pub enum Component {
     /// The authoritative name server behind the DNS section.
     #[serde(rename = "powerdns")]
     PowerDns,
+    /// The classic authoritative name server. Only one of PowerDNS and BIND can own port 53.
+    #[serde(rename = "bind")]
+    Bind,
     /// certbot's Cloudflare plugin (DNS-01, wildcard certificates).
     CertbotCloudflare,
     /// Encrypted, deduplicated offsite backups.
@@ -64,6 +67,7 @@ impl Component {
             Component::OpenLiteSpeed => one("openlitespeed"),
             Component::NginxApache => vec!["nginx".into(), "apache2".into()],
             Component::PowerDns => vec!["pdns-server".into(), "pdns-backend-sqlite3".into(), "sqlite3".into()],
+            Component::Bind => vec!["bind9".into(), "bind9-utils".into()],
             Component::CertbotCloudflare => one("python3-certbot-dns-cloudflare"),
             Component::Restic => one("restic"),
             Component::WafNginx => vec!["libnginx-mod-http-modsecurity".into(), "modsecurity-crs".into()],
@@ -109,6 +113,7 @@ impl Component {
             Component::Caddy => Some("caddy".into()),
             Component::OpenLiteSpeed => Some("lshttpd".into()),
             Component::PowerDns => Some("pdns".into()),
+            Component::Bind => Some("named".into()),
             Component::Php(v) => Some(format!("php{v}-fpm")),
             Component::Mariadb => Some("mariadb".into()),
             Component::Postgresql => Some("postgresql".into()),
@@ -147,6 +152,8 @@ pub enum StackRequest {
     Status { components: Vec<Component> },
     /// Install the packages, wire the panel's config include into the web server, start the service.
     Install { component: Component },
+    /// What installing would add, without changing anything: package names and versions.
+    Plan { component: Component },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -161,6 +168,16 @@ pub struct ComponentState {
 pub enum StackResponse {
     Status { components: Vec<ComponentState> },
     Installed { component: Component, output: String },
+    Plan { packages: Vec<PlannedPackage>, note: Option<String> },
+}
+
+/// One package an installation would bring, with the version apt would pick.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PlannedPackage {
+    pub name: String,
+    pub version: String,
+    /// True for the packages the component is made of; false for what they depend on.
+    pub main: bool,
 }
 
 // ---- certificates (Let's Encrypt) --------------------------------------------
@@ -997,9 +1014,19 @@ pub enum DnsRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DnsResponse {
-    Status { installed: bool, running: bool, zones: Vec<String> },
+    Status {
+        installed: bool,
+        running: bool,
+        zones: Vec<String>,
+        /// `powerdns` or `bind`: whichever is installed.
+        #[serde(default)]
+        server: Option<String>,
+    },
     Done,
-    Addresses { ipv4: Option<String>, ipv6: Option<String> },
+    Addresses {
+        ipv4: Option<String>,
+        ipv6: Option<String>,
+    },
 }
 
 // ---- WordPress (wp-cli, run as the site's own account) --------------------------------------

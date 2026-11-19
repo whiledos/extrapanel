@@ -30,7 +30,7 @@ curl -fsSL "https://git.whiledo.xyz/api/v1/repos/whileAI/extrapanel/raw/scripts/
 
 The script and the releases come from this project's Forgejo
 (`https://git.whiledo.xyz/whileAI/extrapanel/releases`); no other server is involved. To install an
-exact version, use its tag in the script URL (`?ref=v0.1.2`) and add `--version 0.1.2`.
+exact version, use its tag in the script URL (`?ref=v1.1.0`) and add `--version 1.1.0`.
 
 The installer downloads the release, **verifies its Ed25519 signature and checksum** (it refuses to
 install anything that does not verify), creates the `extrapanel` account, installs the services,
@@ -209,9 +209,9 @@ scripts/gen-signing-key.sh xp-release
 mkdir -p bins/amd64 bins/arm64
 cp target/x86_64-unknown-linux-musl/release/{extrapanel,extrapaneld,xp}  bins/amd64/
 cp target/aarch64-unknown-linux-musl/release/{extrapanel,extrapaneld,xp} bins/arm64/
-XP_SIGNING_KEY_FILE=xp-release.key scripts/make-release.sh 0.1.2 bins release/0.1.2
+XP_SIGNING_KEY_FILE=xp-release.key scripts/make-release.sh 1.1.0 bins release/1.1.0
 ```
 
-Install it with `--local-dir release/0.1.2 --pubkey-file xp-release.pub`. The private key signs every
+Install it with `--local-dir release/1.1.0 --pubkey-file xp-release.pub`. The private key signs every
 release and every update: keep it offline and never commit it. The public key embedded in
 `scripts/install.sh` must be the half of the key that signs your releases.

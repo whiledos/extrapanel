@@ -1,3 +1,6 @@
+/** BCP 47 tags for date formatting, by interface language. */
+export const LOCALE_TAGS: Record<string, string> = { en: "en-GB", ru: "ru-RU", uk: "uk-UA" };
+
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"];
 
 export function formatBytes(n: number, digits = 1): string {
@@ -28,7 +31,7 @@ export function formatDuration(totalSecs: number): string {
 }
 
 export function formatTime(ts: number, locale: string): string {
-  return new Date(ts * 1000).toLocaleString(locale === "ru" ? "ru-RU" : "en-GB", {
+  return new Date(ts * 1000).toLocaleString(LOCALE_TAGS[locale], {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -38,7 +41,7 @@ export function formatTime(ts: number, locale: string): string {
 }
 
 export function formatClock(ts: number, locale: string): string {
-  return new Date(ts * 1000).toLocaleTimeString(locale === "ru" ? "ru-RU" : "en-GB", { hour12: false });
+  return new Date(ts * 1000).toLocaleTimeString(LOCALE_TAGS[locale], { hour12: false });
 }
 
 /** Wall time of a job: `1.2s`, `35s`, `2m 4s`. */

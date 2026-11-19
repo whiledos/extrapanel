@@ -96,7 +96,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     if (can(me, "sites", "write")) out.push({ id: "new-site", group: "actions", label: t("sites.new"), hint: "C", icon: <Plus className="size-4" />, run: () => navigate("/sites/new") });
     if (can(me, "jobs", "write")) out.push({ id: "selfcheck", group: "actions", label: t("dash.selfcheck"), icon: <PlayCircle className="size-4" />, run: () => selfcheck.mutate() });
     out.push({ id: "theme", group: "actions", label: `${t("settings.theme")}: ${t(`settings.theme.${theme === "dark" ? "light" : "dark"}` as TKey)}`, icon: <Moon className="size-4" />, run: () => setTheme(theme === "dark" ? "light" : "dark") });
-    out.push({ id: "lang", group: "actions", label: `${t("settings.language")}: ${locale === "en" ? "Русский" : "English"}`, icon: <Languages className="size-4" />, run: () => setLocale(locale === "en" ? "ru" : "en") });
+    out.push({ id: "lang", group: "actions", label: `${t("settings.language")}: ${locale === "en" ? "Русский" : locale === "ru" ? "Українська" : "English"}`, icon: <Languages className="size-4" />, run: () => setLocale(locale === "en" ? "ru" : locale === "ru" ? "uk" : "en") });
     out.push({ id: "signout", group: "actions", label: t("auth.signout"), icon: <LogOut className="size-4" />, run: () => void signOut() });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps

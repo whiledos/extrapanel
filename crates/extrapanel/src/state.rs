@@ -64,7 +64,8 @@ impl AppState {
     /// Cookies carry `Secure` when the panel serves HTTPS itself or sits behind a web server that
     /// terminates HTTPS for it (the panel's own domain). A forged header can only add `Secure`.
     pub fn secure_cookies(&self, headers: &axum::http::HeaderMap) -> bool {
-        self.config.tls || headers.get("x-forwarded-proto").and_then(|v| v.to_str().ok()).is_some_and(|v| v.trim().eq_ignore_ascii_case("https"))
+        self.config.tls
+            || headers.get("x-forwarded-proto").and_then(|v| v.to_str().ok()).is_some_and(|v| v.trim().eq_ignore_ascii_case("https"))
     }
 
     /// The web server used for new sites: the setting chosen in the wizard or in Settings, nginx until then.

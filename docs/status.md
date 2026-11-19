@@ -1,6 +1,6 @@
 # Implementation status and what has been verified
 
-Last updated 2026-11-18. "Tested" means automated tests run the real code paths with a dry-run
+Last updated 2026-11-19 (version 1.1.0). "Tested" means automated tests run the real code paths with a dry-run
 command runner (the agent records the commands it would run). It does **not** mean the feature
 ran against real nginx, apt, systemd or a real DNS server. Rows marked **VM** still need a pass on a
 disposable Debian/Ubuntu VM before they touch production data.
@@ -28,6 +28,9 @@ disposable Debian/Ubuntu VM before they touch production data.
 | WordPress tools | done | tested |
 | Metrics history, alerts | done | tested |
 | DNS: PowerDNS zones, records, automatic site records | done | zone rendering and validation tested; `pdnsutil load-zone` and port 53 **VM** |
+| DNS: BIND as the alternative server | done | install, authoritative-only options, `named-checkzone` before use, `rndc reconfig`; only one of PowerDNS and BIND can be installed; real BIND on port 53 **VM** |
+| Install preview (packages and versions from `apt-get -s install`) | done | tested; the real apt output format **VM** |
+| Interface languages: English, Russian, Ukrainian | done | key and placeholder parity tested; wording reviewed by the author only |
 | Cloudflare: DNS records, cache purge, Origin CA certificates | done | tested against a fake API; the real API **VM**; SRV/CAA records of Cloudflare zones are not supported |
 | Malware scan and quarantine | done | tested; ClamAV optional; the heuristics are plain `grep -E` patterns |
 | Traffic summaries from access logs | done | parser tested (combined format, Caddy JSON) |
@@ -50,6 +53,8 @@ GeoIP in the traffic summaries, restore-as-new-site and scheduled test restores
 Licensing model, final domain, production signing key (the VM uses a test key).
 
 ## Known limits worth knowing
+
+* Package installs (`apt-get`) run in a transient systemd unit (`systemd-run --wait --pipe`), not inside the agent's own sandbox: under the agent's seccomp filters and no-new-privileges apt's download methods died with "signal 31" and nothing installed. That fix is **VM** untested.
 
 * OpenLiteSpeed, Caddy and Apache cannot do everything nginx does; the capability matrix
   (Settings, About) and the errors the drivers raise say what, and the UI hides those options.

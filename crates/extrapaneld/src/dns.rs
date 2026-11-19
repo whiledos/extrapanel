@@ -1,5 +1,8 @@
-//! Authoritative DNS through PowerDNS. The panel sends complete zones; the agent validates them,
-//! renders the master file itself and loads it with `pdnsutil`, which replaces the zone atomically.
+//! Authoritative DNS through PowerDNS or BIND. The panel sends complete zones; the agent validates
+//! them, renders the master file itself and loads it into whichever server is installed. Only one of
+//! the two can own port 53, so installing the second is refused.
+
+use std::path::{Path, PathBuf};
 
 use xp_core::{Error, Result, dns};
 use xp_rpc::{DnsRequest, DnsResponse};
@@ -16,21 +19,104 @@ fn route_source(out: &str) -> Option<String> {
     words.next().map(str::to_string)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Server {
+    PowerDns,
+    Bind,
+}
+
+impl Server {
+    fn name(self) -> &'static str {
+        match self {
+            Server::PowerDns => "powerdns",
+            Server::Bind => "bind",
+        }
+    }
+}
+
+const BIND_OPTIONS: &str = "// Managed by ExtraPanel: an authoritative name server, never a resolver.\n\
+options {\n    directory \"/var/cache/bind\";\n    recursion no;\n    allow-recursion { none; };\n    allow-transfer { none; };\n    \
+dnssec-validation no;\n    version \"none\";\n    listen-on { any; };\n    listen-on-v6 { any; };\n};\n";
+
+/// `zones.conf` for BIND: one entry per zone file in `dir`.
+fn bind_zones_conf(dir: &Path, zones: &[String]) -> String {
+    let mut out = String::from("// Managed by ExtraPanel. Zones are edited in the panel.\n");
+    for z in zones {
+        out.push_str(&format!(
+            "zone \"{z}\" {{ type master; file \"{}\"; allow-transfer {{ none; }}; notify no; }};\n",
+            dir.join(format!("{z}.zone")).display().to_string().replace('\\', "/")
+        ));
+    }
+    out
+}
+
+/// Zone names that have a file in `dir`, sorted.
+fn zone_files(dir: &Path) -> Vec<String> {
+    let mut zones: Vec<String> = std::fs::read_dir(dir)
+        .map(|d| d.flatten().filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".zone").map(str::to_string)).collect())
+        .unwrap_or_default();
+    zones.sort();
+    zones
+}
+
 impl AgentHandler {
+    async fn package_installed(&self, package: &str) -> Result<bool> {
+        let out = self.runner.run(&Command::new("dpkg-query", &["-W", "-f=${Status}", package])).await?;
+        Ok(out.success && out.stdout.contains("install ok installed"))
+    }
+
+    /// The installed name server. A development agent without either behaves like PowerDNS.
+    pub(crate) async fn dns_server(&self) -> Result<Option<Server>> {
+        if self.package_installed("pdns-server").await? {
+            return Ok(Some(Server::PowerDns));
+        }
+        if self.package_installed("bind9").await? {
+            return Ok(Some(Server::Bind));
+        }
+        Ok(self.dry_run.then_some(Server::PowerDns))
+    }
+
+    fn bind_dir(&self) -> PathBuf {
+        system_root(self).join("var/lib/bind/extrapanel")
+    }
+
+    /// Rewrites `zones.conf` from the zone files, checks the configuration and tells BIND.
+    async fn bind_apply(&self, zone: Option<&str>) -> Result<()> {
+        let dir = self.bind_dir();
+        let conf = system_root(self).join("etc/bind/extrapanel/zones.conf");
+        write_atomic(&conf, bind_zones_conf(&dir, &zone_files(&dir)).as_bytes(), 0o644)?;
+        let check = self.runner.run(&Command::new("named-checkconf", &[])).await?;
+        if !check.success {
+            return Err(Error::Internal(format!("BIND rejected its configuration: {}", tail(&check.combined(), 600))));
+        }
+        self.run_ok(Command::new("rndc", &["reconfig"])).await?;
+        if let Some(zone) = zone {
+            self.run_ok(Command::new("rndc", &["reload", zone])).await?;
+        }
+        Ok(())
+    }
+
     pub(crate) async fn dns(&self, req: DnsRequest) -> Result<DnsResponse> {
         match req {
             DnsRequest::Status => {
-                let pkg = self.runner.run(&Command::new("dpkg-query", &["-W", "-f=${Status}", "pdns-server"])).await?;
-                let installed = pkg.success && pkg.stdout.contains("install ok installed");
-                let running = self.runner.run(&Command::new("systemctl", &["is-active", "pdns.service"])).await?.success;
-                let mut zones = Vec::new();
-                if installed || self.dry_run {
-                    let list = self.runner.run(&Command::new("pdnsutil", &["list-all-zones"])).await?;
-                    if list.success {
-                        zones = list.stdout.lines().map(|l| l.trim().trim_end_matches('.').to_string()).filter(|l| !l.is_empty()).collect();
+                let server = self.dns_server().await?;
+                let Some(server) = server else {
+                    return Ok(DnsResponse::Status { installed: false, running: false, zones: Vec::new(), server: None });
+                };
+                let unit = if server == Server::Bind { "named.service" } else { "pdns.service" };
+                let running = self.runner.run(&Command::new("systemctl", &["is-active", unit])).await?.success;
+                let zones = match server {
+                    Server::PowerDns => {
+                        let list = self.runner.run(&Command::new("pdnsutil", &["list-all-zones"])).await?;
+                        if list.success {
+                            list.stdout.lines().map(|l| l.trim().trim_end_matches('.').to_string()).filter(|l| !l.is_empty()).collect()
+                        } else {
+                            Vec::new()
+                        }
                     }
-                }
-                Ok(DnsResponse::Status { installed: installed || self.dry_run, running: running || self.dry_run, zones })
+                    Server::Bind => zone_files(&self.bind_dir()),
+                };
+                Ok(DnsResponse::Status { installed: true, running: running || self.dry_run, zones, server: Some(server.name().into()) })
             }
             DnsRequest::SetZone { zone, serial, primary_ns, records } => {
                 let zone = dns::zone_name(&zone)?;
@@ -39,25 +125,50 @@ impl AgentHandler {
                 }
                 // the same rendering code the panel validated with; nothing is trusted from the wire
                 let text = dns::render_zone(&zone, serial, &primary_ns, &records)?;
-                let file = system_root(self).join("var/lib/extrapanel/dns").join(format!("{zone}.zone"));
-                write_atomic(&file, text.as_bytes(), 0o640)?;
-                let out = self.runner.run(&Command::new("pdnsutil", &["load-zone", &zone, &file.display().to_string()])).await?;
-                if !out.success {
-                    return Err(Error::invalid(format!("the name server rejected the zone: {}", tail(&out.combined(), 800))));
+                let server = self.dns_server().await?.ok_or_else(|| Error::Unavailable("no DNS server is installed".into()))?;
+                match server {
+                    Server::PowerDns => {
+                        let file = system_root(self).join("var/lib/extrapanel/dns").join(format!("{zone}.zone"));
+                        write_atomic(&file, text.as_bytes(), 0o640)?;
+                        let out = self.runner.run(&Command::new("pdnsutil", &["load-zone", &zone, &file.display().to_string()])).await?;
+                        if !out.success {
+                            return Err(Error::invalid(format!("the name server rejected the zone: {}", tail(&out.combined(), 800))));
+                        }
+                    }
+                    Server::Bind => {
+                        let dir = self.bind_dir();
+                        let (file, staged) = (dir.join(format!("{zone}.zone")), dir.join(format!("{zone}.zone.new")));
+                        write_atomic(&staged, text.as_bytes(), 0o644)?;
+                        let check = self.runner.run(&Command::new("named-checkzone", &[&zone, &staged.display().to_string()])).await?;
+                        if !check.success {
+                            let _ = std::fs::remove_file(&staged);
+                            return Err(Error::invalid(format!("the name server rejected the zone: {}", tail(&check.combined(), 800))));
+                        }
+                        std::fs::rename(&staged, &file)?;
+                        self.bind_apply(Some(&zone)).await?;
+                    }
                 }
                 Ok(DnsResponse::Done)
             }
             DnsRequest::DeleteZone { zone } => {
                 let zone = dns::zone_name(&zone)?;
-                let out = self.runner.run(&Command::new("pdnsutil", &["delete-zone", &zone])).await?;
-                // a zone the server never had is already gone
-                if !out.success
-                    && !out.combined().to_lowercase().contains("not found")
-                    && !out.combined().to_lowercase().contains("no such")
-                {
-                    return Err(Error::Internal(format!("could not delete the zone: {}", tail(&out.combined(), 800))));
+                match self.dns_server().await?.ok_or_else(|| Error::Unavailable("no DNS server is installed".into()))? {
+                    Server::PowerDns => {
+                        let out = self.runner.run(&Command::new("pdnsutil", &["delete-zone", &zone])).await?;
+                        // a zone the server never had is already gone
+                        if !out.success
+                            && !out.combined().to_lowercase().contains("not found")
+                            && !out.combined().to_lowercase().contains("no such")
+                        {
+                            return Err(Error::Internal(format!("could not delete the zone: {}", tail(&out.combined(), 800))));
+                        }
+                        let _ = std::fs::remove_file(system_root(self).join("var/lib/extrapanel/dns").join(format!("{zone}.zone")));
+                    }
+                    Server::Bind => {
+                        let _ = std::fs::remove_file(self.bind_dir().join(format!("{zone}.zone")));
+                        self.bind_apply(None).await?;
+                    }
                 }
-                let _ = std::fs::remove_file(system_root(self).join("var/lib/extrapanel/dns").join(format!("{zone}.zone")));
                 Ok(DnsResponse::Done)
             }
             DnsRequest::DetectAddresses => {
@@ -71,7 +182,21 @@ impl AgentHandler {
         }
     }
 
-    /// systemd-resolved listens on port 53 of localhost; PowerDNS needs the port, so the stub goes.
+    /// Port 53 belongs to one DNS server: installing the second one is refused with a clear reason.
+    pub(crate) async fn ensure_one_dns_server(&self, installing: Server) -> Result<()> {
+        let (other, label) = match installing {
+            Server::Bind => ("pdns-server", "PowerDNS"),
+            Server::PowerDns => ("bind9", "BIND"),
+        };
+        if self.package_installed(other).await? {
+            return Err(Error::Conflict(format!(
+                "{label} is already installed and owns port 53; remove it before installing the other DNS server"
+            )));
+        }
+        Ok(())
+    }
+
+    /// systemd-resolved listens on port 53 of localhost; a DNS server needs the port, so the stub goes.
     pub(crate) async fn free_dns_port(&self) -> Result<()> {
         let active = self.runner.run(&Command::new("systemctl", &["is-active", "systemd-resolved.service"])).await?;
         if !active.success {
@@ -80,6 +205,38 @@ impl AgentHandler {
         let conf = system_root(self).join("etc/systemd/resolved.conf.d/extrapanel-dns.conf");
         write_atomic(&conf, b"# Managed by ExtraPanel: port 53 belongs to the DNS server.\n[Resolve]\nDNSStubListener=no\n", 0o644)?;
         self.run_ok(Command::new("systemctl", &["restart", "systemd-resolved.service"])).await
+    }
+
+    /// An authoritative-only BIND that reads the zones the panel writes.
+    pub(crate) async fn configure_bind(&self) -> Result<()> {
+        let root = system_root(self);
+        std::fs::create_dir_all(self.bind_dir())?;
+        write_atomic(
+            &root.join("etc/bind/extrapanel/zones.conf"),
+            bind_zones_conf(&self.bind_dir(), &zone_files(&self.bind_dir())).as_bytes(),
+            0o644,
+        )?;
+
+        let local = root.join("etc/bind/named.conf.local");
+        let include = format!("include \"{}\";", root.join("etc/bind/extrapanel/zones.conf").display().to_string().replace('\\', "/"));
+        let current = std::fs::read_to_string(&local).unwrap_or_default();
+        if !current.contains(&include) {
+            write_atomic(&local, format!("{current}\n// Managed by ExtraPanel\n{include}\n").as_bytes(), 0o644)?;
+        }
+
+        let options = root.join("etc/bind/named.conf.options");
+        let stock = std::fs::read_to_string(&options).unwrap_or_default();
+        if !stock.contains("Managed by ExtraPanel") {
+            if options.exists() {
+                std::fs::copy(&options, options.with_extension("options.dist"))?;
+            }
+            write_atomic(&options, BIND_OPTIONS.as_bytes(), 0o644)?;
+        }
+        let check = self.runner.run(&Command::new("named-checkconf", &[])).await?;
+        if !check.success {
+            return Err(Error::Internal(format!("BIND rejected its configuration: {}", tail(&check.combined(), 600))));
+        }
+        self.run_ok(Command::new("systemctl", &["restart", "named.service"])).await
     }
 
     /// Points PowerDNS at its own SQLite database (the package ships a file-based `bind` backend).
@@ -120,5 +277,18 @@ mod tests {
             Some("2001:db8::5".into())
         );
         assert_eq!(route_source("RTNETLINK answers: Network is unreachable"), None);
+    }
+
+    #[test]
+    fn bind_zone_list_is_generated_from_the_files() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("b.example.zone"), "x").unwrap();
+        std::fs::write(dir.path().join("a.example.zone"), "x").unwrap();
+        std::fs::write(dir.path().join("a.example.zone.new"), "staged").unwrap();
+        let zones = zone_files(dir.path());
+        assert_eq!(zones, ["a.example", "b.example"], "staged files are not zones");
+        let conf = bind_zones_conf(dir.path(), &zones);
+        assert!(conf.contains("zone \"a.example\" { type master;") && conf.contains("allow-transfer { none; }"));
+        assert!(conf.find("a.example").unwrap() < conf.find("b.example").unwrap());
     }
 }

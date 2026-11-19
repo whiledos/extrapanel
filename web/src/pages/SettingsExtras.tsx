@@ -6,6 +6,7 @@ import { api, ApiError, type Accepted, type ApiTokenRow, type Level, type PanelD
 import { formatTime } from "../lib/format";
 import { useI18n, type TKey } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
+import { InstallButton } from "../ui/install";
 import { Badge, Button, Card, ConfirmButton, Dot, Field, Input, Mono, Skeleton, Spinner, Stat, useToast } from "../ui/kit";
 
 export function TokensTab() {
@@ -202,17 +203,7 @@ interface ComponentRow {
 export function SoftwareTab() {
   const { t } = useI18n();
   const { data: me } = useMe();
-  const qc = useQueryClient();
-  const toast = useToast();
   const { data, isLoading, error } = useQuery({ queryKey: ["stack"], queryFn: () => api.get<ComponentRow[]>("/stack"), refetchInterval: 15_000, retry: false });
-  const install = useMutation({
-    mutationFn: (id: string) => api.post(`/stack/${id}/install`),
-    onSuccess: () => {
-      toast("ok", t("host.started"));
-      void qc.invalidateQueries({ queryKey: ["jobs"] });
-    },
-    onError: (e) => toast("danger", e instanceof ApiError ? e.message : t("err.generic")),
-  });
   const manage = can(me, "settings", "manage");
   const groups = ["web", "php", "data", "runtime", "dns", "security"] as const;
 
@@ -234,9 +225,7 @@ export function SoftwareTab() {
                   </>
                 ) : (
                   manage && (
-                    <Button size="sm" variant="primary" loading={install.isPending && install.variables === c.id} onClick={() => install.mutate(c.id)}>
-                      {t("stack.install")}
-                    </Button>
+                    <InstallButton id={c.id} title={c.label} size="sm" label={t("stack.install")} />
                   )
                 )}
               </li>

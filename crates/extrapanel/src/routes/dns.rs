@@ -63,7 +63,9 @@ struct ZoneView {
 
 #[derive(Serialize)]
 struct Overview {
-    /// PowerDNS is installed on this host.
+    /// Which DNS server is installed: `powerdns` or `bind`.
+    server: Option<String>,
+    /// A DNS server is installed on this host.
     installed: bool,
     running: bool,
     zones: Vec<ZoneView>,
@@ -76,9 +78,9 @@ struct Overview {
 
 async fn overview(State(state): State<AppState>, auth: Authed) -> ApiResult<Json<Overview>> {
     auth.require(Section::Dns, Level::Read)?;
-    let (installed, running) = match state.agent.dns(DnsRequest::Status).await {
-        Ok(DnsResponse::Status { installed, running, .. }) => (installed, running),
-        _ => (false, false),
+    let (installed, running, server) = match state.agent.dns(DnsRequest::Status).await {
+        Ok(DnsResponse::Status { installed, running, server, .. }) => (installed, running, server),
+        _ => (false, false, None),
     };
     let mut zones = Vec::new();
     for zone in state.store.list_zones().await? {
@@ -89,6 +91,7 @@ async fn overview(State(state): State<AppState>, auth: Authed) -> ApiResult<Json
     let name_servers =
         state.store.setting(setting_keys::DNS_NS).await?.map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
     Ok(Json(Overview {
+        server,
         installed,
         running,
         zones,

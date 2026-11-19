@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { api, type SiteView } from "../lib/api";
+import { LOCALE_TAGS } from "../lib/format";
 import { useI18n, type TKey } from "../lib/i18n";
 import { Badge, Mono, PageHeader, Skeleton } from "../ui/kit";
 import { daysLeft } from "../ui/site";
@@ -65,7 +66,7 @@ export function Ssl() {
                             {left < 0 ? t("ssl.expired") : t("sites.https.days", { n: left })}
                           </Badge>
                           <div className="mt-0.5 text-[11px] text-muted">
-                            <Mono>{new Date(cert.not_after * 1000).toLocaleDateString(locale === "ru" ? "ru-RU" : "en-GB")}</Mono>
+                            <Mono>{new Date(cert.not_after * 1000).toLocaleDateString(LOCALE_TAGS[locale])}</Mono>
                           </div>
                         </>
                       ) : (

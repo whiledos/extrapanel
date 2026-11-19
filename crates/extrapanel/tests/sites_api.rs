@@ -960,7 +960,7 @@ async fn files_cron_logs_backups_and_firewall_go_through_the_agent() {
     assert_eq!(h.call("POST", "/api/v1/stack/bash/install", None).await.status, StatusCode::NOT_FOUND);
     let (_, state, _) = h.run("POST", "/api/v1/stack/redis/install", None).await;
     assert_eq!(state, Some(JobState::Succeeded));
-    assert!(h.runner.commands().iter().any(|c| c.starts_with("apt-get install -y -q --no-install-recommends redis-server")));
+    assert!(h.runner.commands().iter().any(|c| c.contains("apt-get install -y -q --no-install-recommends redis-server")));
     let status = h.call("GET", "/api/v1/stack", None).await;
     assert_eq!(status.status, StatusCode::OK);
     assert!(status.body.as_array().unwrap().iter().any(|c| c["id"] == "php8.3"));
@@ -1213,14 +1213,20 @@ async fn the_panel_gets_its_own_domain_with_a_certificate_that_renews() {
     // the proxy points at the panel's own port and the certificate is requested with the contact address
     let conf = std::fs::read_to_string(h.conf("panel-example-com")).unwrap();
     assert!(conf.contains("proxy_pass http://127.0.0.1:8443"), "{conf}");
-    assert!(h.runner.commands().iter().any(|c| c.starts_with("certbot certonly --webroot") && c.contains("-d panel.example.com") && c.contains("ops@example.com")));
+    assert!(
+        h.runner
+            .commands()
+            .iter()
+            .any(|c| c.starts_with("certbot certonly --webroot") && c.contains("-d panel.example.com") && c.contains("ops@example.com"))
+    );
 
     // renewals are copied into place even when certbot was not installed by the panel
     let hook = std::fs::read_to_string(root.join("etc/letsencrypt/renewal-hooks/deploy/extrapanel.sh")).unwrap();
     assert!(hook.contains("RENEWED_LINEAGE") && hook.contains("systemctl reload nginx"));
 
     // a second domain is refused while the first site exists
-    let again = h.call("PUT", "/api/v1/system/panel-domain", Some(json!({ "domain": "other.example.com", "email": "ops@example.com" }))).await;
+    let again =
+        h.call("PUT", "/api/v1/system/panel-domain", Some(json!({ "domain": "other.example.com", "email": "ops@example.com" }))).await;
     assert_eq!(again.status, StatusCode::CONFLICT);
 }
 

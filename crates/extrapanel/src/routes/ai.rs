@@ -109,7 +109,11 @@ async fn explain(State(state): State<AppState>, auth: Authed, Json(body): Json<E
     let start = text.len().saturating_sub(12_000);
     let start = (start..=text.len()).find(|i| text.is_char_boundary(*i)).unwrap_or(0);
     let excerpt = &text[start..];
-    let language = if body.locale.as_deref() == Some("ru") { "Russian" } else { "English" };
+    let language = match body.locale.as_deref() {
+        Some("ru") => "Russian",
+        Some("uk") => "Ukrainian",
+        _ => "English",
+    };
     let context = body.context.as_deref().map(|c| c.chars().take(120).collect::<String>()).unwrap_or_default();
     let req = AiRequest {
         api_key: state.auth.key().open_str(&sealed, SEAL_CONTEXT)?,

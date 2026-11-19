@@ -271,11 +271,8 @@ async fn bulk_https(State(state): State<AppState>, auth: Authed, Json(body): Jso
     // QUIC runs over UDP: without this rule browsers silently fall back to HTTP/2
     let mut udp_opened = false;
     if body.http3 && !started.is_empty() {
-        udp_opened = state
-            .agent
-            .firewall(xp_rpc::FirewallRequest::Allow { port: 443, proto: xp_rpc::Proto::Udp, from: None })
-            .await
-            .is_ok();
+        udp_opened =
+            state.agent.firewall(xp_rpc::FirewallRequest::Allow { port: 443, proto: xp_rpc::Proto::Udp, from: None }).await.is_ok();
     }
     Ok(Json(BulkHttpsResult { started, skipped, udp_opened }))
 }

@@ -53,6 +53,7 @@ impl Request {
             Request::Site(SiteRequest::RemoveRuntime { .. }) => "site.remove_runtime",
             Request::Stack(StackRequest::Status { .. }) => "stack.status",
             Request::Stack(StackRequest::Install { .. }) => "stack.install",
+            Request::Stack(StackRequest::Plan { .. }) => "stack.plan",
             Request::Cert(CertRequest::Issue { .. }) => "cert.issue",
             Request::Cert(CertRequest::Renew { .. }) => "cert.renew",
             Request::Database(_) => "database",
@@ -182,6 +183,7 @@ const FIXED_UNITS: &[&str] = &[
     "docker",
     "fail2ban",
     "pdns",
+    "named",
     "extrapanel",
 ];
 

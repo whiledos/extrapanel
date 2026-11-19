@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, type Accepted } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { can, useMe } from "../lib/session";
 import { Badge, Button, Card, ConfirmButton, Dialog, Field, Input, Mono, PageHeader, useToast } from "../ui/kit";
+import { InstallButton } from "../ui/install";
 import { Empty, ListSkeleton } from "../ui/host";
 
 interface Zone {
@@ -15,6 +16,7 @@ interface Zone {
 
 interface Overview {
   installed: boolean;
+  server?: "powerdns" | "bind" | null;
   running: boolean;
   zones: Zone[];
   ipv4: string | null;
@@ -39,25 +41,14 @@ const TYPES = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV", "CAA"] as const;
 export function Dns() {
   const { t } = useI18n();
   const { data: me } = useMe();
-  const qc = useQueryClient();
-  const toast = useToast();
+
   const manage = can(me, "dns", "manage");
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"zone" | "server" | "cloudflare" | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ["dns"], queryFn: () => api.get<Overview>("/dns") });
-  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
 
   const zones = data?.zones ?? [];
   const current = zones.find((z) => z.id === zoneId) ?? zones[0] ?? null;
-
-  const install = useMutation({
-    mutationFn: () => api.post<Accepted>("/stack/powerdns/install"),
-    onSuccess: () => {
-      toast("ok", t("host.started"));
-      void qc.invalidateQueries({ queryKey: ["jobs"] });
-    },
-    onError: fail,
-  });
 
   return (
     <div>
@@ -78,13 +69,19 @@ export function Dns() {
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border border-line-strong p-4">
           <p className="text-[13px]">{t("dns.not_installed")}</p>
           {manage && (
-            <Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>
-              {t("dns.install")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <InstallButton id="bind" title="BIND" label={t("dns.install_bind")} />
+              <InstallButton id="powerdns" title="PowerDNS" variant="secondary" label={t("dns.install")} />
+            </div>
           )}
         </div>
       )}
-      {data?.installed && <p className="mb-6 text-[12px] text-muted">{t("dns.firewall_hint")}</p>}
+      {data?.installed && (
+        <p className="mb-6 text-[12px] text-muted">
+          {data.server ? `${data.server === "bind" ? "BIND" : "PowerDNS"}. ` : ""}
+          {t("dns.firewall_hint")}
+        </p>
+      )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <Card title={t("dns.zones")}>
@@ -132,9 +129,9 @@ export function Dns() {
 
 function AddZone({ disabled, bare, onDone }: { disabled: boolean; bare?: boolean; onDone?: () => void }) {
   const { t } = useI18n();
-  const qc = useQueryClient();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const qc = useQueryClient();
   const create = useMutation({
     mutationFn: () => api.post("/dns/zones", { name }),
     onSuccess: () => {
@@ -166,8 +163,9 @@ function AddZone({ disabled, bare, onDone }: { disabled: boolean; bare?: boolean
 /** The addresses new records point at, and the name servers new zones announce. */
 function ServerCard({ overview, bare }: { overview: Overview; bare?: boolean }) {
   const { t } = useI18n();
-  const qc = useQueryClient();
   const toast = useToast();
+  const qc = useQueryClient();
+  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
   const [v4, setV4] = useState("");
   const [v6, setV6] = useState("");
   const [ns, setNs] = useState("");
@@ -176,7 +174,6 @@ function ServerCard({ overview, bare }: { overview: Overview; bare?: boolean }) 
     setV6(overview.ipv6 ?? "");
     setNs(overview.name_servers.join(", "));
   }, [overview]);
-  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
   const save = useMutation({
     mutationFn: () => api.put("/dns/settings", { ipv4: v4, ipv6: v6, name_servers: ns }),
     onSuccess: () => {
@@ -211,8 +208,9 @@ function ServerCard({ overview, bare }: { overview: Overview; bare?: boolean }) 
 function Records({ zone }: { zone: Zone }) {
   const { t } = useI18n();
   const { data: me } = useMe();
-  const qc = useQueryClient();
   const toast = useToast();
+  const qc = useQueryClient();
+  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
   const write = can(me, "dns", "write");
   const { data, isLoading } = useQuery({ queryKey: ["dns", "records", zone.id], queryFn: () => api.get<RecordRow[]>(`/dns/zones/${zone.id}/records`) });
   const [form, setForm] = useState({ name: "", type: "A", content: "", priority: "", ttl: "", proxied: false });
@@ -221,7 +219,6 @@ function Records({ zone }: { zone: Zone }) {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["dns"] });
   };
-  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
   const needsPriority = form.type === "MX" || form.type === "SRV";
 
   const add = useMutation({
@@ -357,10 +354,10 @@ function Records({ zone }: { zone: Zone }) {
 /** Connects a Cloudflare account and brings its zones under the panel's DNS section. */
 function CloudflareCard({ connected, bare }: { connected: boolean; bare?: boolean }) {
   const { t } = useI18n();
-  const qc = useQueryClient();
   const toast = useToast();
-  const [token, setToken] = useState("");
+  const qc = useQueryClient();
   const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
+  const [token, setToken] = useState("");
   const refresh = () => void qc.invalidateQueries({ queryKey: ["dns"] });
   const zones = useQuery({ queryKey: ["dns", "cloudflare", "zones"], queryFn: () => api.get<{ id: string; name: string; imported: boolean }[]>("/dns/cloudflare/zones"), enabled: connected, retry: false });
   const connect = useMutation({
