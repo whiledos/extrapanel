@@ -55,7 +55,7 @@ export function Docker() {
 
   return (
     <div>
-      <PageHeader title={t("nav.docker")} description={t("dk.desc")} />
+      <PageHeader title={t("nav.docker")} />
       {isLoading ? (
         <ListSkeleton />
       ) : error ? (
@@ -80,8 +80,8 @@ export function Docker() {
                       {a.container && <Badge tone={a.container.state === "running" ? "ok" : "warn"}>{a.container.state}</Badge>}
                     </div>
                     <p className="text-[13px] text-muted">{a.description}</p>
-                    <Mono className="text-[11px] text-muted">{a.image}</Mono>
-                    {a.container?.host_port && <span className="ml-3 text-[11px] text-muted">127.0.0.1:{a.container.host_port}</span>}
+                    <Mono className="text-[12px] text-muted">{a.image}</Mono>
+                    {a.container?.host_port && <span className="ml-3 text-[12px] text-muted">127.0.0.1:{a.container.host_port}</span>}
                   </div>
                   {a.container ? (
                     <div className="flex gap-1">
@@ -129,7 +129,7 @@ export function Docker() {
                   )}
                 </div>
                 {logs?.app === a.id && (
-                  <pre className="mt-3 max-h-72 overflow-auto border border-line bg-surface p-3 font-mono text-[11px] leading-5">{logs.text.trim() || t("logs.empty")}</pre>
+                  <pre className="mt-3 max-h-72 overflow-auto border border-line bg-surface p-3 font-mono text-[12px] leading-5">{logs.text.trim() || t("logs.empty")}</pre>
                 )}
               </li>
             ))}

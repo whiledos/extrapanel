@@ -112,7 +112,7 @@ export function Files() {
 
   return (
     <div>
-      <PageHeader title={t("nav.files")} description={t("fs.desc")} />
+      <PageHeader title={t("nav.files")} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SiteSelect
           list={choice.list}

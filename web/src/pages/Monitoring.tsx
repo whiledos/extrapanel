@@ -74,7 +74,7 @@ export function Monitoring() {
 
   return (
     <div>
-      <PageHeader title={t("nav.monitoring")} description={t("mon.desc")} />
+      <PageHeader title={t("nav.monitoring")} />
 
       {open.length > 0 && (
         <div className="mb-8 border-2 border-danger bg-danger/10 p-4" role="alert">

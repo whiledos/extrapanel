@@ -241,7 +241,7 @@ export function Spark({ data, max, className }: { data: number[]; max?: number; 
 const HISTORY_MIN = 30;
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-line bg-raised px-1 font-mono text-[10px] text-muted">{children}</kbd>;
+  return <kbd className="rounded border border-line-strong/40 bg-transparent px-1.5 py-px font-mono text-[12px] text-current opacity-80">{children}</kbd>;
 }
 
 export function Mono({ children, className }: { children: ReactNode; className?: string }) {

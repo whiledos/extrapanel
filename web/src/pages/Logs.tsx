@@ -40,7 +40,7 @@ export function Logs() {
 
   return (
     <div>
-      <PageHeader title={t("nav.logs")} description={t("logs.desc")} />
+      <PageHeader title={t("nav.logs")} />
       {answer && (
         <div className="mb-6 border border-line-strong p-4" role="status">
           <div className="mb-1 flex items-center justify-between gap-3">
@@ -50,7 +50,7 @@ export function Logs() {
             </button>
           </div>
           <p className="whitespace-pre-wrap text-[13px] leading-6">{answer}</p>
-          <p className="mt-2 text-[11px] text-muted">{t("ai.sent_note")}</p>
+          <p className="mt-2 text-[12px] text-muted">{t("ai.sent_note")}</p>
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">

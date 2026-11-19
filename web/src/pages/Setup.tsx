@@ -153,7 +153,7 @@ export function Setup() {
           <li key={key} className="flex flex-1 items-center gap-2">
             <span
               className={clsx(
-                "grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold",
+                "grid size-5 shrink-0 place-items-center rounded-full text-[12px] font-semibold",
                 i < step ? "bg-accent text-accent-fg" : i === step ? "border border-accent text-accent-ink" : "border border-line text-muted",
               )}
               aria-current={i === step ? "step" : undefined}

@@ -704,6 +704,7 @@ const en = {
   "pal.group.sites": "Sites",
   "pal.group.actions": "Actions",
   "pal.open": "Search",
+  "pal.current": "current",
 } as const;
 
 export type TKey = keyof typeof en;
@@ -1404,6 +1405,7 @@ const ru: Record<TKey, string> = {
   "pal.group.sites": "Сайты",
   "pal.group.actions": "Действия",
   "pal.open": "Поиск",
+  "pal.current": "текущий",
 };
 
 export const dictionaries: Record<Locale, Record<TKey, string>> = { en, ru, uk };

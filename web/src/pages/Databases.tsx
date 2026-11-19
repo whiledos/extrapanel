@@ -64,7 +64,6 @@ export function Databases() {
     <div>
       <PageHeader
         title={t("nav.databases")}
-        description={t("db.desc")}
         actions={write && <Button variant="primary" onClick={() => setCreating(true)}>+ {t("db.create")}</Button>}
       />
       {secret && <SecretBanner label={secret.label} secret={secret.value} onClose={() => setSecret(null)} />}
@@ -85,7 +84,7 @@ export function Databases() {
                       <Badge>{d.engine === "mysql" ? "MySQL" : "PostgreSQL"}</Badge>
                     </div>
                     <div className="mt-0.5 text-[12px] text-muted">
-                      {t("db.user")} <Mono className="text-[11px]">{d.db_user}</Mono>
+                      {t("db.user")} <Mono className="text-[12px]">{d.db_user}</Mono>
                       {siteName(d.site_id) && <> · {siteName(d.site_id)}</>} · {formatTime(d.created_at, locale)}
                     </div>
                   </div>
@@ -135,7 +134,6 @@ export function Databases() {
               <Button type="submit" variant="primary" loading={create.isPending}>
                 {t("db.create")}
               </Button>
-              <p className="text-[12px] text-muted">{t("db.need_engine")}</p>
             </form>
         </Dialog>
       </div>

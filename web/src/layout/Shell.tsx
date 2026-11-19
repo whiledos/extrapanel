@@ -83,7 +83,7 @@ function Meter({ label, value }: { label: string; value: number | null }) {
   return (
     <div className="w-20" title={`${label} ${value === null ? "—" : `${pct.toFixed(0)}%`}`}>
       <div className="mb-1 flex items-baseline justify-between">
-        <span className="xp-label !text-[10px]">{label}</span>
+        <span className="xp-label ">{label}</span>
         <span className="font-mono text-[12px] font-semibold tabular-nums">{value === null ? "—" : `${pct.toFixed(0)}%`}</span>
       </div>
       <div className="h-1.5 rounded-full bg-hover">
@@ -181,7 +181,7 @@ function Header({ onOpenPalette }: { onOpenPalette: () => void }) {
                     <Icon className={g === "admin" ? "size-[18px]" : "size-4"} strokeWidth={1.75} aria-hidden />
                     {/* the administration group sits at the right as icons, so the rest keeps its room */}
                     <span className={g === "admin" ? "sr-only" : undefined}>{t(label)}</span>
-                    {!built && <span className="rounded-full bg-hover px-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted">{t("common.soon")}</span>}
+                    {!built && <span className="rounded-full bg-hover px-1.5 text-[12px] font-semibold text-muted">{t("common.soon")}</span>}
                   </NavLink>
                 ))}
               </div>

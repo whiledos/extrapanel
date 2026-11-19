@@ -77,7 +77,7 @@ export function InstallButton({
                 <p className="text-[13px] text-muted">{plan.data?.note ?? t("plan.none")}</p>
               ) : (
                 <>
-                  <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">{t("plan.will")}</p>
+                  <p className="mb-2 text-[12px] font-semibold text-muted">{t("plan.will")}</p>
                   <ul className="divide-y divide-line border-y border-line">
                     {main.map((p) => (
                       <li key={p.name} className="flex items-baseline justify-between gap-3 py-1.5">
@@ -93,7 +93,7 @@ export function InstallButton({
                         {deps.map((p) => (
                           <li key={p.name} className="flex items-baseline justify-between gap-3 py-0.5">
                             <Mono className="text-[12px]">{p.name}</Mono>
-                            <Mono className="text-[11px] text-muted">{p.version}</Mono>
+                            <Mono className="text-[12px] text-muted">{p.version}</Mono>
                           </li>
                         ))}
                       </ul>
@@ -107,7 +107,7 @@ export function InstallButton({
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 {t("plan.cancel")}
               </Button>
-              <Button variant="primary" loading={install.isPending} disabled={plan.isLoading} onClick={() => install.mutate()}>
+              <Button variant="primary" loading={install.isPending} disabled={plan.isLoading || !!plan.error} onClick={() => install.mutate()}>
                 {t("plan.confirm")}
               </Button>
             </div>

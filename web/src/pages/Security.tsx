@@ -54,7 +54,6 @@ export function Security() {
     <div>
       <PageHeader
         title={t("nav.security")}
-        description={t("fw.desc")}
         actions={
           data &&
           manage &&

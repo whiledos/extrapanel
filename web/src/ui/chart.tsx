@@ -74,7 +74,7 @@ export function LineChart({
       </svg>
       {active && (
         <div
-          className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-md border border-line-strong bg-raised px-2 py-1 text-[11px] tabular-nums"
+          className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-md border border-line-strong bg-raised px-2 py-1 text-[12px] tabular-nums"
           style={{ left: `${Math.min(88, Math.max(12, (x(active.ts) / W) * 100))}%` }}
         >
           <span className="font-semibold">{format(active.v)}</span>

@@ -45,7 +45,7 @@ export function Backups() {
 
   return (
     <div>
-      <PageHeader title={t("nav.backups")} description={t("bk.desc")} />
+      <PageHeader title={t("nav.backups")} />
       {can(me, "backups", "write") && (
         <div className="mb-10 flex flex-wrap items-center gap-3">
           <SiteSelect list={choice.list} value={choice.id} onChange={choice.setId} />

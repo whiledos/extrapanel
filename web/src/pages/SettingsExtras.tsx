@@ -211,7 +211,6 @@ export function SoftwareTab() {
   if (error) return <p className="text-[13px] text-muted">{error instanceof ApiError ? error.message : t("err.generic")}</p>;
   return (
     <div className="space-y-8">
-      <p className="max-w-2xl text-[13px] text-muted">{t("stack.hint")}</p>
       {groups.map((g) => (
         <Card key={g} title={t(`stack.group.${g}` as TKey)}>
           <ul className="divide-y divide-line">
@@ -220,7 +219,7 @@ export function SoftwareTab() {
                 <span className="flex-1 text-[15px] font-medium">{c.label}</span>
                 {c.installed ? (
                   <>
-                    {c.version && <Mono className="text-[11px] text-muted">{c.version}</Mono>}
+                    {c.version && <Mono className="text-[12px] text-muted">{c.version}</Mono>}
                     <Badge tone="ok">{t("stack.installed")}</Badge>
                   </>
                 ) : (

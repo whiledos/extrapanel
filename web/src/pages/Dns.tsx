@@ -54,7 +54,6 @@ export function Dns() {
     <div>
       <PageHeader
         title={t("nav.dns")}
-        description={t("desc.dns")}
         actions={
           manage && (
             <div className="flex flex-wrap gap-2">
@@ -75,12 +74,6 @@ export function Dns() {
             </div>
           )}
         </div>
-      )}
-      {data?.installed && (
-        <p className="mb-6 text-[12px] text-muted">
-          {data.server ? `${data.server === "bind" ? "BIND" : "PowerDNS"}. ` : ""}
-          {t("dns.firewall_hint")}
-        </p>
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
@@ -274,7 +267,7 @@ function Records({ zone }: { zone: Zone }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] text-left text-[13px]">
             <thead>
-              <tr className="text-[11px] uppercase tracking-wide text-muted">
+              <tr className="text-[12px] text-muted">
                 <th className="py-2 pr-3 font-medium">{t("dns.name")}</th>
                 <th className="py-2 pr-3 font-medium">{t("dns.type")}</th>
                 <th className="py-2 pr-3 font-medium">{t("dns.content")}</th>
@@ -292,7 +285,7 @@ function Records({ zone }: { zone: Zone }) {
                   </td>
                   <td className="max-w-[20rem] truncate py-2 pr-3">
                     <Mono>{r.priority !== null ? `${r.priority} ` : ""}{r.content}</Mono>
-                    {r.auto_site && <span className="ml-2 text-[11px] text-muted">{t("dns.auto")}</span>}
+                    {r.auto_site && <span className="ml-2 text-[12px] text-muted">{t("dns.auto")}</span>}
                   </td>
                   <td className="py-2 pr-3 text-muted">{r.ttl === 1 ? t("dns.auto_ttl") : r.ttl}</td>
                   <td className="py-2 text-right">

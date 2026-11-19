@@ -73,7 +73,7 @@ export function Deployments() {
 
   return (
     <div>
-      <PageHeader title={t("nav.deployments")} description={t("dep.desc")} />
+      <PageHeader title={t("nav.deployments")} />
       <div className="mb-8">
         <SiteSelect list={choice.list} value={choice.id} onChange={choice.setId} />
       </div>
@@ -104,7 +104,7 @@ export function Deployments() {
                 {key && (
                   <div>
                     <p className="mb-1 text-[12px] text-muted">{t("dep.key_hint")}</p>
-                    <Mono className="block break-all border border-line bg-surface p-2 text-[11px]">{key}</Mono>
+                    <Mono className="block break-all border border-line bg-surface p-2 text-[12px]">{key}</Mono>
                   </div>
                 )}
               </div>

@@ -107,7 +107,7 @@ function Setup() {
           {key.data && (
             <div className="sm:col-span-2">
               <p className="mb-1 text-xs text-muted">{t("off.authorize_key")}</p>
-              <code className="block break-all rounded-md bg-hover p-2 font-mono text-[11px]">{key.data.public_key}</code>
+              <code className="block break-all rounded-md bg-hover p-2 font-mono text-[12px]">{key.data.public_key}</code>
             </div>
           )}
         </>

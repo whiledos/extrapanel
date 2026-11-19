@@ -484,7 +484,7 @@ function Pem({ id, value, onChange, placeholder }: { id: string; value: string; 
       placeholder={placeholder}
       rows={5}
       spellCheck={false}
-      className="w-full rounded-md border border-line bg-raised p-2 font-mono text-[11px] focus:border-fg focus:outline-none focus:ring-2 focus:ring-accent"
+      className="w-full rounded-md border border-line bg-raised p-2 font-mono text-[12px] focus:border-fg focus:outline-none focus:ring-2 focus:ring-accent"
     />
   );
 }
@@ -583,7 +583,6 @@ function SettingsTab({ view, writable, canDelete }: { view: SiteView; writable: 
           </div>
           <div className="mt-4">
             <Check label={t("php.errors")} checked={limits.errors} onChange={(v) => setLimits({ ...limits, errors: v })} disabled={!writable} />
-            <p className="mt-1 pl-6.5 text-xs text-muted">{t("php.hint")}</p>
           </div>
         </Card>
       )}

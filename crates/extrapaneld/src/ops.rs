@@ -203,6 +203,11 @@ impl AgentHandler {
 
     /// Asks apt what it would do (`-s` changes nothing) and reports the packages and their versions.
     async fn plan_component(&self, component: &Component) -> Result<StackResponse> {
+        // the two DNS servers exclude each other: say so now, not after a failed install
+        if matches!(component, Component::PowerDns | Component::Bind) {
+            self.ensure_one_dns_server(if *component == Component::Bind { crate::dns::Server::Bind } else { crate::dns::Server::PowerDns })
+                .await?;
+        }
         let main = component.packages();
         if main.is_empty() {
             return Ok(StackResponse::Plan {

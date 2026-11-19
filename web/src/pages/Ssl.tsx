@@ -29,7 +29,7 @@ export function Ssl() {
 
   return (
     <div>
-      <PageHeader title={t("nav.ssl")} description={t("desc.ssl")} />
+      <PageHeader title={t("nav.ssl")} />
       {isLoading ? (
         <Skeleton className="h-48" />
       ) : !data || data.length === 0 ? (
@@ -65,7 +65,7 @@ export function Ssl() {
                           <Badge tone={left < 0 ? "danger" : left < SOON ? "warn" : "ok"}>
                             {left < 0 ? t("ssl.expired") : t("sites.https.days", { n: left })}
                           </Badge>
-                          <div className="mt-0.5 text-[11px] text-muted">
+                          <div className="mt-0.5 text-[12px] text-muted">
                             <Mono>{new Date(cert.not_after * 1000).toLocaleDateString(LOCALE_TAGS[locale])}</Mono>
                           </div>
                         </>

@@ -41,7 +41,7 @@ export function Cron() {
 
   return (
     <div>
-      <PageHeader title={t("nav.cron")} description={t("cron.desc")} />
+      <PageHeader title={t("nav.cron")} />
       <div className="mb-6">
         <SiteSelect list={choice.list} value={choice.id} onChange={choice.setId} />
       </div>
@@ -79,7 +79,6 @@ export function Cron() {
               </Button>
             </div>
           )}
-          <p className="mt-4 text-[12px] text-muted">{t("cron.hint")}</p>
         </div>
       )}
     </div>

@@ -172,7 +172,7 @@ function About() {
                 )}
                 <span className="flex flex-wrap gap-1">
                   {s.capabilities.map((c) => (
-                    <span key={c} className="rounded bg-hover px-1.5 py-0.5 font-mono text-[10px] text-muted">{c}</span>
+                    <span key={c} className="rounded bg-hover px-1.5 py-0.5 font-mono text-[12px] text-muted">{c}</span>
                   ))}
                 </span>
               </li>

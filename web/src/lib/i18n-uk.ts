@@ -697,4 +697,5 @@ export const uk: Record<TKey, string> = {
   "pal.group.sites": "Сайти",
   "pal.group.actions": "Дії",
   "pal.open": "Пошук",
+  "pal.current": "поточний",
 };

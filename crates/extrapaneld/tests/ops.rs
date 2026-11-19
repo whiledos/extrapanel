@@ -1245,3 +1245,16 @@ async fn the_install_plan_lists_packages_and_versions_without_changing_anything(
     };
     assert!(packages.is_empty() && note.is_some());
 }
+
+#[tokio::test]
+async fn the_install_plan_of_a_second_dns_server_says_it_conflicts() {
+    let (_d, h, _r, _) = setup(|c| {
+        if c.program == "dpkg-query" && c.args.iter().any(|a| a == "pdns-server") {
+            CommandOutput { success: true, stdout: "install ok installed".into(), stderr: String::new() }
+        } else {
+            CommandOutput::ok()
+        }
+    });
+    let r = call(&h, Request::Stack(StackRequest::Plan { component: Component::Bind })).await;
+    assert!(matches!(r, Response::Error(e) if e.code == "conflict"), "a plan must warn before the install fails");
+}

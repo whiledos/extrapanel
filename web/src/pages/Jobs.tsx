@@ -94,7 +94,7 @@ export function JobPage() {
                   <div className={clsx(s.state === "pending" && "text-muted")}>{s.name}</div>
                   {s.error && <div className="mt-0.5 break-words text-xs text-danger">{s.error}</div>}
                 </div>
-                <span className="text-[11px] text-muted">{t(`jobs.state.${s.state}`)}</span>
+                <span className="text-[12px] text-muted">{t(`jobs.state.${s.state}`)}</span>
               </li>
             ))}
           </ol>

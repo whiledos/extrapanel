@@ -30,7 +30,6 @@ export function Sites() {
     <div>
       <PageHeader
         title={t("sites.title")}
-        description={data && data.length > 0 ? t("dash.sites_count", { n: data.length }) : undefined}
         actions={
           add && (
             <div className="flex flex-wrap gap-2">
@@ -79,7 +78,7 @@ export function Sites() {
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12px] text-muted">
                     <span>{t(`sites.kind.${s.site.kind}` as TKey)}</span>
                     {s.site.domains.aliases.length > 0 && <span>+{s.site.domains.aliases.length}</span>}
-                    <Mono className="text-[11px]">{s.site.owner}</Mono>
+                    <Mono className="text-[12px]">{s.site.owner}</Mono>
                   </div>
                 </div>
                 <div className="hidden lg:block">{httpsBadge(s, t)}</div>
