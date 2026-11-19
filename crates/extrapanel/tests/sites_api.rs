@@ -1265,3 +1265,22 @@ async fn bulk_https_turns_on_redirect_and_http3_for_sites_that_have_a_certificat
     let again = h.call("POST", "/api/v1/sites/bulk-https", Some(json!({}))).await;
     assert!(again.body["started"].as_array().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn the_dns_server_can_be_removed_and_the_zones_loaded_again() {
+    let h = harness().await;
+    assert_eq!(h.call("POST", "/api/v1/dns/zones", Some(json!({ "name": "example.com" }))).await.status, StatusCode::CREATED);
+    let before = h.runner.commands().len();
+
+    // the agent in this harness reports PowerDNS as installed, and the zone is already loaded
+    let ov = h.call("GET", "/api/v1/dns", None).await.body;
+    assert_eq!(ov["server"], "powerdns");
+    assert_eq!(h.call("POST", "/api/v1/dns/sync", None).await.body["loaded"], 1);
+
+    assert_eq!(h.call("DELETE", "/api/v1/dns/server", None).await.status, StatusCode::NO_CONTENT);
+    let cmds: Vec<String> = h.runner.commands().into_iter().skip(before).collect();
+    assert!(cmds.iter().any(|c| c == "systemctl disable --now pdns.service"), "{cmds:?}");
+    assert!(cmds.iter().any(|c| c.contains("apt-get remove -y -q --purge")), "{cmds:?}");
+    // the zone itself is still in the panel
+    assert_eq!(h.call("GET", "/api/v1/dns", None).await.body["zones"].as_array().unwrap().len(), 1);
+}

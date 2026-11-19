@@ -154,6 +154,8 @@ pub enum StackRequest {
     Install { component: Component },
     /// What installing would add, without changing anything: package names and versions.
     Plan { component: Component },
+    /// Uninstall a DNS server (the only components that can be removed from the panel).
+    Remove { component: Component },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -169,6 +171,7 @@ pub enum StackResponse {
     Status { components: Vec<ComponentState> },
     Installed { component: Component, output: String },
     Plan { packages: Vec<PlannedPackage>, note: Option<String> },
+    Removed { output: String },
 }
 
 /// One package an installation would bring, with the version apt would pick.

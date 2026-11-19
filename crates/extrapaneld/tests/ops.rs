@@ -1258,3 +1258,31 @@ async fn the_install_plan_of_a_second_dns_server_says_it_conflicts() {
     let r = call(&h, Request::Stack(StackRequest::Plan { component: Component::Bind })).await;
     assert!(matches!(r, Response::Error(e) if e.code == "conflict"), "a plan must warn before the install fails");
 }
+
+#[tokio::test]
+async fn a_dns_server_can_be_removed_and_nothing_else_can() {
+    let (dir, h, runner, _) = setup(|_| CommandOutput::ok());
+    let stub = dir.path().join("etc/systemd/resolved.conf.d/extrapanel-dns.conf");
+    std::fs::create_dir_all(stub.parent().unwrap()).unwrap();
+    std::fs::write(&stub, "[Resolve]\nDNSStubListener=no\n").unwrap();
+    let r = call(&h, Request::Stack(StackRequest::Remove { component: Component::PowerDns })).await;
+    assert!(matches!(r, Response::Stack(StackResponse::Removed { .. })), "{r:?}");
+    let cmds = runner.commands();
+    assert!(cmds.contains(&"systemctl disable --now pdns.service".to_string()));
+    assert!(
+        cmds.iter().any(|c| c.contains("apt-get remove -y -q --purge pdns-server pdns-backend-sqlite3") && !c.contains("sqlite3 ")
+            || c.ends_with("pdns-backend-sqlite3")),
+        "{cmds:?}"
+    );
+    assert!(!stub.exists(), "port 53 goes back to systemd-resolved");
+    assert!(cmds.contains(&"systemctl restart systemd-resolved.service".to_string()));
+
+    // nothing but a DNS server can be uninstalled through this door
+    for c in [Component::Nginx, Component::Mariadb, Component::Php("8.3".into())] {
+        let r = call(&h, Request::Stack(StackRequest::Remove { component: c })).await;
+        assert!(matches!(r, Response::Error(e) if e.code == "invalid"));
+    }
+    let b = call(&h, Request::Stack(StackRequest::Remove { component: Component::Bind })).await;
+    assert!(matches!(b, Response::Stack(StackResponse::Removed { .. })));
+    assert!(runner.commands().iter().any(|c| c.contains("apt-get remove -y -q --purge bind9 bind9-utils")));
+}

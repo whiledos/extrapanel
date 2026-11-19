@@ -196,6 +196,38 @@ impl AgentHandler {
         Ok(())
     }
 
+    /// Uninstalls PowerDNS or BIND: stops it, purges its packages and the files the panel wrote, and gives
+    /// port 53 back to systemd-resolved. Zones live in the panel's database and are not touched.
+    pub(crate) async fn remove_dns_server(&self, component: &xp_rpc::Component) -> Result<String> {
+        use xp_rpc::Component;
+        let (unit, packages): (&str, Vec<String>) = match component {
+            Component::PowerDns => ("pdns.service", component.packages().into_iter().filter(|p| p != "sqlite3").collect()),
+            Component::Bind => ("named.service", component.packages()),
+            _ => return Err(Error::invalid("only the DNS servers can be removed here")),
+        };
+        // the service may already be stopped or missing; the purge below is what counts
+        let _ = self.runner.run(&Command::new("systemctl", &["disable", "--now", unit])).await?;
+        let mut args: Vec<&str> = vec!["remove", "-y", "-q", "--purge"];
+        args.extend(packages.iter().map(String::as_str));
+        let out = self.runner.run(&crate::ops::apt(&args).timeout(600)).await?;
+        if !out.success {
+            return Err(Error::Internal(format!("apt-get remove failed: {}", tail(&out.combined(), 1200))));
+        }
+        let root = system_root(self);
+        let _ = std::fs::remove_file(root.join("var/lib/powerdns/pdns.sqlite3"));
+        let _ = std::fs::remove_dir_all(root.join("var/lib/extrapanel/dns"));
+        let _ = std::fs::remove_dir_all(root.join("etc/bind/extrapanel"));
+        let _ = std::fs::remove_dir_all(root.join("var/lib/bind/extrapanel"));
+        let stub = root.join("etc/systemd/resolved.conf.d/extrapanel-dns.conf");
+        if stub.exists() {
+            std::fs::remove_file(&stub)?;
+            let active = self.runner.run(&Command::new("systemctl", &["is-active", "systemd-resolved.service"])).await?;
+            if active.success {
+                self.run_ok(Command::new("systemctl", &["restart", "systemd-resolved.service"])).await?;
+            }
+        }
+        Ok(format!("removed: {}", packages.join(" ")))
+    }
     /// systemd-resolved listens on port 53 of localhost; a DNS server needs the port, so the stub goes.
     pub(crate) async fn free_dns_port(&self) -> Result<()> {
         let active = self.runner.run(&Command::new("systemctl", &["is-active", "systemd-resolved.service"])).await?;

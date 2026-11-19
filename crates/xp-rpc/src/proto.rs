@@ -54,6 +54,7 @@ impl Request {
             Request::Stack(StackRequest::Status { .. }) => "stack.status",
             Request::Stack(StackRequest::Install { .. }) => "stack.install",
             Request::Stack(StackRequest::Plan { .. }) => "stack.plan",
+            Request::Stack(StackRequest::Remove { .. }) => "stack.remove",
             Request::Cert(CertRequest::Issue { .. }) => "cert.issue",
             Request::Cert(CertRequest::Renew { .. }) => "cert.renew",
             Request::Database(_) => "database",

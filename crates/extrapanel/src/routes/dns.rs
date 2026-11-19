@@ -23,6 +23,8 @@ pub fn router() -> Router<AppState> {
         .route("/dns", get(overview))
         .route("/dns/settings", put(set_settings))
         .route("/dns/detect", post(detect))
+        .route("/dns/server", delete(remove_server))
+        .route("/dns/sync", post(sync_zones))
         .route("/dns/zones", post(create_zone))
         .route("/dns/zones/{id}", delete(delete_zone))
         .route("/dns/zones/{id}/records", get(list_records).post(add_record))
@@ -65,6 +67,8 @@ struct ZoneView {
 struct Overview {
     /// Which DNS server is installed: `powerdns` or `bind`.
     server: Option<String>,
+    /// Local zones the panel knows that the installed server does not have yet.
+    unsynced: usize,
     /// A DNS server is installed on this host.
     installed: bool,
     running: bool,
@@ -78,9 +82,9 @@ struct Overview {
 
 async fn overview(State(state): State<AppState>, auth: Authed) -> ApiResult<Json<Overview>> {
     auth.require(Section::Dns, Level::Read)?;
-    let (installed, running, server) = match state.agent.dns(DnsRequest::Status).await {
-        Ok(DnsResponse::Status { installed, running, server, .. }) => (installed, running, server),
-        _ => (false, false, None),
+    let (installed, running, server, loaded) = match state.agent.dns(DnsRequest::Status).await {
+        Ok(DnsResponse::Status { installed, running, server, zones }) => (installed, running, server, zones),
+        _ => (false, false, None, Vec::new()),
     };
     let mut zones = Vec::new();
     for zone in state.store.list_zones().await? {
@@ -90,8 +94,11 @@ async fn overview(State(state): State<AppState>, auth: Authed) -> ApiResult<Json
     let addr = logic::addresses(&state.store).await?;
     let name_servers =
         state.store.setting(setting_keys::DNS_NS).await?.map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
+    let unsynced =
+        if installed { zones.iter().filter(|z| z.zone.kind == "local" && !loaded.iter().any(|n| n == &z.zone.name)).count() } else { 0 };
     Ok(Json(Overview {
         server,
+        unsynced,
         installed,
         running,
         zones,
@@ -401,4 +408,42 @@ async fn purge(State(state): State<AppState>, auth: Authed, Path(id): Path<Strin
     cloudflare(&state).await?.purge_cache(remote_id(&zone)?).await?;
     audit(&state, &auth, "cloudflare.purge", &zone.name, json!({})).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Uninstalls the DNS server. The zones stay in the panel and can be loaded into another server.
+async fn remove_server(State(state): State<AppState>, auth: Authed) -> ApiResult<StatusCode> {
+    auth.require(Section::Dns, Level::Manage)?;
+    let DnsResponse::Status { server, .. } = state.agent.dns(DnsRequest::Status).await? else {
+        return Err(Error::Internal("unexpected agent response".into()).into());
+    };
+    let component = match server.as_deref() {
+        Some("powerdns") => xp_rpc::Component::PowerDns,
+        Some("bind") => xp_rpc::Component::Bind,
+        _ => return Err(Error::invalid("no DNS server is installed").into()),
+    };
+    state.agent.slow(600).stack(xp_rpc::StackRequest::Remove { component }).await?;
+    let _ = state
+        .store
+        .append_audit(&AuditEntry {
+            actor_id: Some(auth.0.user.id.clone()),
+            actor_name: auth.0.user.username.clone(),
+            action: "dns.server.remove".into(),
+            target_type: Some("dns".into()),
+            target_id: server,
+            success: true,
+            ..Default::default()
+        })
+        .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Loads every local zone into the installed server (after installing another one, or after a reinstall).
+async fn sync_zones(State(state): State<AppState>, auth: Authed) -> ApiResult<Json<Value>> {
+    auth.require(Section::Dns, Level::Manage)?;
+    let mut loaded = 0;
+    for zone in state.store.list_zones().await?.into_iter().filter(|z| z.kind == "local") {
+        logic::push_zone(&state.store, &state.agent, &zone).await?;
+        loaded += 1;
+    }
+    Ok(Json(json!({ "loaded": loaded })))
 }

@@ -17,6 +17,7 @@ interface Zone {
 interface Overview {
   installed: boolean;
   server?: "powerdns" | "bind" | null;
+  unsynced?: number;
   running: boolean;
   zones: Zone[];
   ipv4: string | null;
@@ -43,6 +44,26 @@ export function Dns() {
   const { data: me } = useMe();
 
   const manage = can(me, "dns", "manage");
+  const toast = useToast();
+  const qc = useQueryClient();
+  const fail = (e: unknown) => toast("danger", e instanceof ApiError ? e.message : t("err.generic"));
+  const sync = useMutation({
+    mutationFn: () => api.post("/dns/sync"),
+    onSuccess: () => {
+      toast("ok", t("dns.synced"));
+      void qc.invalidateQueries({ queryKey: ["dns"] });
+    },
+    onError: fail,
+  });
+  const removeServer = useMutation({
+    mutationFn: () => api.request("DELETE", "/dns/server"),
+    onSuccess: () => {
+      toast("ok", t("dns.removed"));
+      void qc.invalidateQueries({ queryKey: ["dns"] });
+      void qc.invalidateQueries({ queryKey: ["stack"] });
+    },
+    onError: fail,
+  });
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"zone" | "server" | "cloudflare" | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ["dns"], queryFn: () => api.get<Overview>("/dns") });
@@ -76,6 +97,19 @@ export function Dns() {
         </div>
       )}
 
+      {data?.installed && manage && (
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <Badge tone={data.running ? "ok" : "warn"}>{data.server === "bind" ? "BIND" : "PowerDNS"}</Badge>
+          {(data.unsynced ?? 0) > 0 && (
+            <Button variant="primary" loading={sync.isPending} onClick={() => sync.mutate()}>
+              {t("dns.sync", { n: data.unsynced ?? 0 })}
+            </Button>
+          )}
+          <ConfirmButton variant="ghost" armedLabel={` — ${t("dns.remove_sure")}`} loading={removeServer.isPending} onConfirm={() => removeServer.mutate()}>
+            {t("dns.remove", { name: data.server === "bind" ? "BIND" : "PowerDNS" })}
+          </ConfirmButton>
+        </div>
+      )}
       <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <Card title={t("dns.zones")}>
             {isLoading ? (

@@ -189,6 +189,10 @@ impl AgentHandler {
                 }
                 Ok(StackResponse::Status { components: out })
             }
+            StackRequest::Remove { component } => {
+                let output = self.remove_dns_server(&component).await?;
+                Ok(StackResponse::Removed { output })
+            }
             StackRequest::Plan { component } => {
                 component.validate()?;
                 self.plan_component(&component).await
